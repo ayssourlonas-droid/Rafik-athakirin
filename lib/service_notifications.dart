@@ -2,7 +2,8 @@
 // - الأذان: قناة لكل (صوت × وضع) لأن صوت قناة أندرويد لا يتغير بعد إنشائها.
 // - العدّاد: إشعار ثابت صامت يعدّه النظام تنازليًا بلا تشغيل التطبيق، ويختفي وحده
 //   عند حلول الصلاة (timeoutAfter) ويحلّ محله إشعار الصلاة التي بعدها.
-// - الجدولة بنافذة متحركة لعشرة أيام تُجدَّد كلما فُتح التطبيق أو تغيّرت الإعدادات.
+// - الجدولة بنافذة متحركة (الأذان 21 يومًا، والباقي 10 أيام) تُجدَّد كلما فُتح التطبيق أو تغيّرت
+//   الإعدادات، ويسبق نهايتها تنبيه «افتح التطبيق» بثلاثة أيام.
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/services.dart' show MethodChannel, MissingPluginException, PlatformException;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -11,6 +12,7 @@ import 'package:timezone/timezone.dart' as tz;
 import 'data_format.dart';
 import 'data_repo.dart';
 import 'data_settings.dart';
+import 'data_tasbih.dart';
 import 'prayer_calc.dart';
 import 'service_timezone.dart';
 
@@ -62,7 +64,13 @@ class NotificationService {
   NotificationService._();
   static final NotificationService i = NotificationService._();
 
+  // نافذتان: التذكيرات والعدّاد والمدن 10 أيام (حدّ أندرويد 500 منبّه لكل تطبيق)،
+  // أما الأذان نفسه فنافذته أطول لأن توقفه هو الخطر الحقيقي. وقبل نهايتها بثلاثة أيام
+  // يصل تنبيه يطلب فتح التطبيق مرة واحدة لتتجدد الجدولة تلقائيًا.
   static const int _days = 10;
+  static const int _adhanDays = 21;
+  static const int _renewBeforeDays = 3;
+  static const int _renewId = 6000;
 
   /// يُضبط عند الضغط على إشعار أذان أو عند فتحه بملء الشاشة؛ يستمع إليه app_root ليفتح AdhanScreen.
   static final ValueNotifier<AdhanAlert?> adhanAlert = ValueNotifier<AdhanAlert?>(null);
@@ -121,6 +129,12 @@ class NotificationService {
 
   void _handlePayload(String? payload) {
     if (payload == 'tasbih') {
+      tasbihTap.value++;
+      return;
+    }
+    if (payload == 'tasbih_seq') {
+      // تذكير «تسبيح بعد الصلاة»: نفتح المسبحة على تسلسل ٣٣·٣٣·٣٤ لا على آخر ذكر
+      Tasbih.i.select(Tasbih.afterPrayerId);
       tasbihTap.value++;
       return;
     }
@@ -192,6 +206,12 @@ class NotificationService {
       importance: Importance.defaultImportance,
     ));
     await a.createNotificationChannel(AndroidNotificationChannel(
+      'renew_reminder',
+      'تجديد جدول الأذان',
+      description: 'تنبيه قبل نفاد جدولة الأذان لتفتح التطبيق مرة واحدة',
+      importance: Importance.high,
+    ));
+    await a.createNotificationChannel(AndroidNotificationChannel(
       'countdown',
       'الوقت المتبقي للصلاة القادمة',
       description: 'شريط هادئ يعدّ تنازليًا إلى الصلاة القادمة',
@@ -212,6 +232,15 @@ class NotificationService {
     if (s.permsAsked) return;
     s.markPermsAsked();
     await requestPermissions();
+  }
+
+  /// يفتح صفحة «المنبّهات والتذكيرات» لهذا التطبيق في إعدادات أندرويد.
+  Future<void> openExactAlarmSettings() async {
+    try {
+      await _android?.requestExactAlarmsPermission();
+    } catch (_) {
+      // لا شيء: يبقى الشريط ظاهرًا ويمكن تفعيله من إعدادات الهاتف يدويًا
+    }
   }
 
   Future<void> requestPermissions() async {
@@ -277,6 +306,19 @@ class NotificationService {
         channelDescription: 'تذكير يومي بوردك من القرآن',
         importance: Importance.defaultImportance,
         priority: Priority.defaultPriority,
+        autoCancel: true,
+      ),
+    );
+  }
+
+  NotificationDetails _renewDetails() {
+    return const NotificationDetails(
+      android: AndroidNotificationDetails(
+        'renew_reminder',
+        'تجديد جدول الأذان',
+        channelDescription: 'تنبيه قبل نفاد جدولة الأذان لتفتح التطبيق مرة واحدة',
+        importance: Importance.high,
+        priority: Priority.high,
         autoCancel: true,
       ),
     );
@@ -371,10 +413,10 @@ class NotificationService {
   }
 
   // ───────── الجدولة ─────────
-  List<_Event> _events(AppSettings s) {
+  List<_Event> _events(AppSettings s, int days) {
     final now = s.nowAtPlace(); // تاريخ اليوم بتوقيت المكان المختار
     final out = <_Event>[];
-    for (var d = 0; d <= _days; d++) {
+    for (var d = 0; d <= days; d++) {
       final day = DateTime(now.year, now.month, now.day + d, 12);
       final times = s.timesFor(day);
       for (final p in _prayers) {
@@ -420,8 +462,11 @@ class NotificationService {
     }
     try {
       await _plugin.cancelAll();
-      final events = _events(s);
+      final events = _events(s, _adhanDays); // الأذان: نافذة طويلة
       final now = DateTime.now();
+      // بقية الإشعارات (عدّاد، مسبحة…) على النافذة القصيرة: أول أحداث القائمة المرتبة
+      final cutoff = now.add(const Duration(days: _days + 1));
+      final shortEvents = events.where((e) => e.time.isBefore(cutoff)).toList();
       final exact = await canScheduleExact();
       final mode = exact
           ? AndroidScheduleMode.exactAllowWhileIdle
@@ -432,15 +477,15 @@ class NotificationService {
       // أندرويد 16+: العدّ التنازلي تحديث حي (شريحة/Now Bar)؛ غيره: الإشعار المضغوط من الإضافة
       final live = s.countdownEnabled && await _liveSupported();
       if (live) {
-        await _scheduleLive(events, now);
+        await _scheduleLive(shortEvents, now);
       } else {
         await _liveCancel();
       }
 
       // الشريط الهادئ للصلاة القادمة يظهر فورًا
-      final nextIdx = events.indexWhere((e) => e.time.isAfter(now));
+      final nextIdx = shortEvents.indexWhere((e) => e.time.isAfter(now));
       if (s.countdownEnabled && !live && nextIdx >= 0) {
-        final e = events[nextIdx];
+        final e = shortEvents[nextIdx];
         await _plugin.show(
           _nowCountdownId,
           'الصلاة القادمة: ${e.prayer.nameAr}',
@@ -463,8 +508,8 @@ class NotificationService {
           payload: AdhanAlert.payloadOf(1000 + k, e.prayer.nameAr, e.time),
         );
         count++;
-        if (s.countdownEnabled && !live && k + 1 < events.length) {
-          final next = events[k + 1];
+        if (s.countdownEnabled && !live && k + 1 < shortEvents.length) {
+          final next = shortEvents[k + 1];
           await _zoned(
             2000 + k,
             'الصلاة القادمة: ${next.prayer.nameAr}',
@@ -504,7 +549,7 @@ class NotificationService {
       // تذكيرات المسبحة (إشعار هادئ بصوت الإشعارات الافتراضي)
       if (s.tasbihAfterPrayer) {
         var k = 0;
-        for (final e in events) {
+        for (final e in shortEvents) {
           final at = e.time.add(Duration(minutes: s.tasbihDelayMin));
           if (!at.isAfter(now)) continue;
           await _zoned(
@@ -514,7 +559,7 @@ class NotificationService {
             at,
             _reminderDetails(),
             AndroidScheduleMode.inexactAllowWhileIdle,
-            payload: 'tasbih',
+            payload: 'tasbih_seq',
           );
           count++;
           k++;
@@ -554,6 +599,22 @@ class NotificationService {
             _wirdDetails(),
             AndroidScheduleMode.inexactAllowWhileIdle,
             payload: 'wird',
+          );
+          count++;
+        }
+      }
+      // تنبيه التجديد: قبل آخر أذان مجدول بثلاثة أيام
+      if (events.isNotEmpty) {
+        final renewAt = events.last.time.subtract(const Duration(days: _renewBeforeDays));
+        if (renewAt.isAfter(now)) {
+          await _zoned(
+            _renewId,
+            'ستتوقف إشعارات الأذان قريبًا',
+            'افتح التطبيق مرة واحدة ليتجدّد جدول الأذان تلقائيًا',
+            renewAt,
+            _renewDetails(),
+            AndroidScheduleMode.inexactAllowWhileIdle,
+            payload: 'renew',
           );
           count++;
         }

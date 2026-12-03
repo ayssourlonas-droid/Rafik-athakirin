@@ -18,7 +18,7 @@ class SettingsScreen extends StatefulWidget {
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObserver {
   // المعاينة تُشغَّل من ملفات res/raw نفسها التي يستعملها الإشعار (نسخة واحدة من الصوت)
   static const MethodChannel _preview = MethodChannel('rafiq/adhan_preview');
   String? _playing; // اسم المورد الجاري تشغيله (adhan_a1_full ...)
@@ -30,6 +30,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void initState() {
     super.initState();
     AppSettings.i.addListener(_onChanged);
+    WidgetsBinding.instance.addObserver(this);
     _preview.setMethodCallHandler((call) async {
       if (call.method == 'completed' && mounted) setState(() => _playing = null);
     });
@@ -39,9 +40,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   void dispose() {
     AppSettings.i.removeListener(_onChanged);
+    WidgetsBinding.instance.removeObserver(this);
     _preview.setMethodCallHandler(null);
     _preview.invokeMethod<void>('stop').catchError((_) {});
     super.dispose();
+  }
+
+  // عند العودة من إعدادات الهاتف نحدّث حالة الصلاحيات
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _loadPermissions();
   }
 
   void _onChanged() {
@@ -96,6 +104,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
       labelStyle: TextStyle(color: selected ? AppColors.bgDeep : AppColors.textLight),
       side: const BorderSide(color: AppColors.cardBorder),
       onSelected: (_) => AppSettings.i.setLatinDigits(latin),
+    );
+  }
+
+  Widget _monthChip(String label, bool maghreb) {
+    final selected = AppSettings.i.maghrebMonths == maghreb;
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      showCheckmark: false,
+      backgroundColor: Colors.transparent,
+      selectedColor: AppColors.gold,
+      labelStyle: TextStyle(color: selected ? AppColors.bgDeep : AppColors.textLight),
+      side: const BorderSide(color: AppColors.cardBorder),
+      onSelected: (_) => AppSettings.i.setMaghrebMonths(maghreb),
     );
   }
 
@@ -287,6 +309,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
             ),
           ]),
+          _section('أسماء الأشهر الميلادية', [
+            Wrap(
+              spacing: 8,
+              children: [
+                _monthChip('يناير · فبراير · أبريل', false),
+                _monthChip('جانفي · فيفري · أفريل', true),
+              ],
+            ),
+          ]),
           _section('التقويم الهجري', [
             Builder(builder: (context) {
               final now = s.nowAtPlace();
@@ -402,6 +433,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _section('الصلاحيات والتجربة', [
             _status('الإشعارات', _notifOk),
             _status('المنبّهات الدقيقة (لتوقيت الأذان بالثانية)', _exactOk),
+            if (!_exactOk)
+              const Padding(
+                padding: EdgeInsets.only(top: 2, bottom: 6),
+                child: Text(
+                  'بدونها قد يتأخر الأذان دقائق. اضغط «السماح…» ثم فعّل «المنبّهات والتذكيرات» لهذا التطبيق.',
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                ),
+              ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,

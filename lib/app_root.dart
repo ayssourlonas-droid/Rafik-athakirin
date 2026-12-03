@@ -125,6 +125,10 @@ class _RafiqAppState extends State<RafiqApp> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       _scheduleSoon();
       LocationService.autoRefresh();
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.detached) {
+      Tasbih.i.flush(); // حفظ ضغطات المسبحة المؤجَّلة قبل أن يُقتل التطبيق
     }
   }
 

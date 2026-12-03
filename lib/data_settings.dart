@@ -163,6 +163,7 @@ class AppSettings extends ChangeNotifier {
   bool countdownEnabled = true;
   String tzId = ''; // منطقة المدينة المختارة؛ فارغ = ساعة الهاتف
   bool latinDigits = false; // false = أرقام عربية (٠١٢)، true = لاتينية (012)
+  bool maghrebMonths = false; // false = يناير، فبراير… ، true = جانفي، فيفري… (المغرب العربي)
   final Map<String, int> _adjust = {}; // دقائق الضبط لكل صلاة
   bool manualPrimary = false; // true = موقع يدوي (بديل عند تعذّر الـ GPS)
   bool gpsAsked = false; // هل طُلب إذن الموقع من قبل
@@ -177,6 +178,7 @@ class AppSettings extends ChangeNotifier {
   bool tasbihDaily = false; // تذكير يومي
   int tasbihDailyMinutes = 20 * 60; // وقت التذكير اليومي (دقائق من منتصف الليل)
   bool permsAsked = false; // هل طُلبت صلاحيات الإشعارات والمنبّهات من قبل
+  int exactNagUntilMs = 0; // لا نعرض تنبيه «المنبّهات الدقيقة» قبل هذا الوقت (ميلي ثانية)
   final Map<String, AdhanMode> _modes = {};
 
   bool get hasLocation => lat != null && lng != null;
@@ -196,6 +198,7 @@ class AppSettings extends ChangeNotifier {
     voiceId = p.getString('voice') ?? 'a1';
     countdownEnabled = p.getBool('countdown') ?? true;
     permsAsked = p.getBool('permsAsked') ?? false;
+    exactNagUntilMs = p.getInt('exactNagUntil') ?? 0;
     hijriOffset = (p.getInt('hijriOff') ?? 0).clamp(-2, 2).toInt();
     adhanLockScreen = p.getBool('lockScreen') ?? true;
     wirdReminder = p.getBool('wirdRem') ?? false;
@@ -217,6 +220,7 @@ class AppSettings extends ChangeNotifier {
       } catch (_) {}
     }
     latinDigits = p.getBool('latinDigits') ?? false;
+    maghrebMonths = p.getBool('maghrebMonths') ?? false;
     final rawAdj = p.getString('adjust');
     if (rawAdj != null) {
       try {
@@ -247,6 +251,7 @@ class AppSettings extends ChangeNotifier {
     await p.setString('voice', voiceId);
     await p.setBool('countdown', countdownEnabled);
     await p.setBool('permsAsked', permsAsked);
+    await p.setInt('exactNagUntil', exactNagUntilMs);
     await p.setInt('hijriOff', hijriOffset);
     await p.setBool('lockScreen', adhanLockScreen);
     await p.setBool('wirdRem', wirdReminder);
@@ -260,6 +265,7 @@ class AppSettings extends ChangeNotifier {
     await p.setBool('gpsAsked', gpsAsked);
     await p.setString('follows', json.encode([for (final f in follows) f.toJson()]));
     await p.setBool('latinDigits', latinDigits);
+    await p.setBool('maghrebMonths', maghrebMonths);
     await p.setString('adjust', json.encode(_adjust));
     await p.setString('modes', json.encode({for (final e in _modes.entries) e.key: e.value.index}));
   }
@@ -385,6 +391,11 @@ class AppSettings extends ChangeNotifier {
     _commit();
   }
 
+  void setMaghrebMonths(bool v) {
+    maghrebMonths = v;
+    _commit();
+  }
+
   void setMethod(String id) {
     methodId = id;
     _commit();
@@ -402,6 +413,12 @@ class AppSettings extends ChangeNotifier {
 
   void markPermsAsked() {
     permsAsked = true;
+    _commit();
+  }
+
+  /// يؤجّل تنبيه المنبّهات الدقيقة (النافذة المنبثقة فقط؛ الشريط يبقى ظاهرًا ما دام الإذن ناقصًا).
+  void snoozeExactNag(Duration d) {
+    exactNagUntilMs = DateTime.now().add(d).millisecondsSinceEpoch;
     _commit();
   }
 

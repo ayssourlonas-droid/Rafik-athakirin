@@ -9,6 +9,7 @@ import 'screen_quran_book.dart';
 import 'screen_settings.dart';
 import 'screen_tasbih.dart';
 import 'screen_wird.dart';
+import 'view_exact_alarm_notice.dart';
 import 'view_home_header.dart';
 import 'theme_app.dart';
 
@@ -83,6 +84,7 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
           ),
+          const SliverToBoxAdapter(child: ExactAlarmNotice()),
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
             sliver: SliverGrid.count(

@@ -22,6 +22,8 @@ perms = [
     "android.permission.SCHEDULE_EXACT_ALARM",
     "android.permission.RECEIVE_BOOT_COMPLETED",
     "android.permission.VIBRATE",
+    "android.permission.FOREGROUND_SERVICE",  # عدّ المسبحة بأزرار الصوت والشاشة مطفأة
+    "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
     "android.permission.WAKE_LOCK",
     "android.permission.ACCESS_COARSE_LOCATION",
     "android.permission.ACCESS_FINE_LOCATION",
@@ -54,6 +56,8 @@ else:
             "            </intent-filter>\n"
             "        </receiver>\n"
         )
+    if "TasbihKeysService" not in s:
+        receivers += '        <service android:name=".TasbihKeysService" android:exported="false" android:foregroundServiceType="mediaPlayback" />\n'
     if receivers:
         if "</application>" not in s:
             errors.append("AndroidManifest: لم أجد </application>")
@@ -78,8 +82,37 @@ if kts.exists():
             g += "\ndependencies {\n    " + dep + "\n}\n"
     g, n = re.subn(r"minSdk\s*=\s*[^\n]+", "minSdk = 24", g, count=1)
     if n == 0: errors.append("build.gradle.kts: لم أجد minSdk")
+    # توقيع الإصدار: إن وُجد android/key.properties (يكتبه الـ workflow من أسرار GitHub) نوقّع به،
+    # وإلا يبقى توقيع التطوير فيعمل البناء بلا أسرار (لكن لا يصلح للنشر)
+    if "keystoreProps" not in g:
+        load = (
+            'val keystoreFile = rootProject.file("key.properties")\n'
+            'val keystoreProps = java.util.Properties()\n'
+            'if (keystoreFile.exists()) {\n'
+            '    keystoreFile.inputStream().use { keystoreProps.load(it) }\n'
+            '}\n\n'
+        )
+        sign = (
+            '\n    signingConfigs {\n'
+            '        create("release") {\n'
+            '            if (keystoreFile.exists()) {\n'
+            '                keyAlias = keystoreProps["keyAlias"] as String\n'
+            '                keyPassword = keystoreProps["keyPassword"] as String\n'
+            '                storeFile = file(keystoreProps["storeFile"] as String)\n'
+            '                storePassword = keystoreProps["storePassword"] as String\n'
+            '            }\n'
+            '        }\n'
+            '    }\n'
+        )
+        g, n1 = re.subn(r"^android\s*\{", lambda m: load + m.group(0) + sign, g, count=1, flags=re.M)
+        g, n2 = re.subn(
+            r'signingConfig\s*=\s*signingConfigs\.getByName\("debug"\)',
+            lambda m: 'signingConfig = if (keystoreFile.exists()) signingConfigs.getByName("release") else signingConfigs.getByName("debug")',
+            g, count=1)
+        if n1 == 0: errors.append("build.gradle.kts: لم أجد كتلة android {")
+        if n2 == 0: errors.append("build.gradle.kts: لم أجد سطر signingConfig للإصدار (تغيّر قالب Flutter؟)")
     kts.write_text(g, encoding="utf-8")
-    print("✓ build.gradle.kts: desugaring + minSdk 24")
+    print("✓ build.gradle.kts: desugaring + minSdk 24 + توقيع الإصدار")
 elif groovy.exists():
     g = groovy.read_text(encoding="utf-8")
     if "coreLibraryDesugaringEnabled" not in g:
@@ -93,8 +126,35 @@ elif groovy.exists():
             g += "\ndependencies {\n    " + dep + "\n}\n"
     g, n = re.subn(r"minSdkVersion\s+[^\n]+", "minSdkVersion 24", g, count=1)
     if n == 0: errors.append("build.gradle: لم أجد minSdkVersion")
+    if "keystoreProps" not in g:
+        load = (
+            'def keystoreFile = rootProject.file("key.properties")\n'
+            'def keystoreProps = new Properties()\n'
+            'if (keystoreFile.exists()) {\n'
+            '    keystoreProps.load(new FileInputStream(keystoreFile))\n'
+            '}\n\n'
+        )
+        sign = (
+            '\n    signingConfigs {\n'
+            '        release {\n'
+            '            if (keystoreFile.exists()) {\n'
+            "                keyAlias keystoreProps['keyAlias']\n"
+            "                keyPassword keystoreProps['keyPassword']\n"
+            "                storeFile file(keystoreProps['storeFile'])\n"
+            "                storePassword keystoreProps['storePassword']\n"
+            '            }\n'
+            '        }\n'
+            '    }\n'
+        )
+        g, n1 = re.subn(r"^android\s*\{", lambda m: load + m.group(0) + sign, g, count=1, flags=re.M)
+        g, n2 = re.subn(
+            r"signingConfig\s+signingConfigs\.debug",
+            lambda m: "signingConfig keystoreFile.exists() ? signingConfigs.release : signingConfigs.debug",
+            g, count=1)
+        if n1 == 0: errors.append("build.gradle: لم أجد كتلة android {")
+        if n2 == 0: errors.append("build.gradle: لم أجد سطر signingConfig للإصدار (تغيّر قالب Flutter؟)")
     groovy.write_text(g, encoding="utf-8")
-    print("✓ build.gradle: desugaring + minSdk 24")
+    print("✓ build.gradle: desugaring + minSdk 24 + توقيع الإصدار")
 else:
     errors.append("لم أجد app/build.gradle(.kts)")
 
@@ -116,12 +176,17 @@ import android.media.SoundPool
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.speech.tts.TextToSpeech
+import android.view.KeyEvent
 import android.view.Surface
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
+import java.util.Locale
 
 class MainActivity : FlutterActivity() {
     private var player: MediaPlayer? = null
@@ -144,6 +209,50 @@ class MainActivity : FlutterActivity() {
     }
 
     private var lockMode = false
+
+    // أزرار الصوت للمسبحة + النطق
+    private var keysEnabled = false
+    private var keysChannel: MethodChannel? = null
+    private var tts: TextToSpeech? = null
+    private var ttsState = "pending" // pending | ready | missing
+
+    private fun ensureTts() {
+        if (tts != null) return
+        tts = TextToSpeech(applicationContext) { status ->
+            ttsState = if (status == TextToSpeech.SUCCESS) {
+                val r = tts?.setLanguage(Locale("ar"))
+                if (r == null || r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) "missing" else "ready"
+            } else {
+                "missing"
+            }
+        }
+    }
+
+    // نعترض رفع/خفض الصوت قبل أي عرض ما دامت المسبحة مفتوحة، فلا يتغير مستوى الصوت
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val k = event.keyCode
+        if (keysEnabled && (k == KeyEvent.KEYCODE_VOLUME_UP || k == KeyEvent.KEYCODE_VOLUME_DOWN)) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                keysChannel?.invokeMethod("press", null)
+            }
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun setKeys(on: Boolean, screenOff: Boolean) {
+        keysEnabled = on
+        val svc = Intent(this, TasbihKeysService::class.java)
+        try {
+            if (on && screenOff) {
+                if (Build.VERSION.SDK_INT >= 26) startForegroundService(svc) else startService(svc)
+            } else {
+                stopService(svc)
+            }
+        } catch (e: Throwable) {
+            // تعذّر تشغيل الخدمة (قيود النظام): يبقى العدّ بالأزرار والشاشة مضاءة
+        }
+    }
 
     // بوصلة القبلة: اتجاه أعلى الهاتف من الشمال الحقيقي (مع تصحيح الانحراف المغناطيسي للموقع)
     private var compassListener: SensorEventListener? = null
@@ -389,6 +498,51 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        // أزرار الصوت للمسبحة + النطق + إبقاء الشاشة مضاءة
+        val kc = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "rafiq/keys")
+        keysChannel = kc
+        KeysBridge.sink = {
+            Handler(Looper.getMainLooper()).post { kc.invokeMethod("press", null) }
+        }
+        kc.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "start" -> {
+                    setKeys(true, call.argument<Boolean>("screenOff") ?: false)
+                    result.success(null)
+                }
+                "stop" -> {
+                    setKeys(false, false)
+                    result.success(null)
+                }
+                "speak" -> {
+                    ensureTts()
+                    val text = call.argument<String>("text") ?: ""
+                    if (ttsState == "ready" && text.isNotEmpty()) {
+                        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "tasbih")
+                    }
+                    result.success(ttsState)
+                }
+                "stopSpeak" -> {
+                    tts?.stop()
+                    result.success(null)
+                }
+                "ttsStatus" -> {
+                    ensureTts()
+                    result.success(ttsState)
+                }
+                "keepAwake" -> {
+                    val on = call.argument<Boolean>("on") ?: false
+                    if (on) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    } else if (!lockMode) {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    }
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+
         // العدّ التنازلي كتحديث حي (أندرويد 16 فما فوق)؛ ما دونه يبقى الإشعار المضغوط من فلتر
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "rafiq/live").setMethodCallHandler { call, result ->
             when (call.method) {
@@ -408,6 +562,15 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        keysEnabled = false
+        KeysBridge.sink = null
+        try {
+            stopService(Intent(this, TasbihKeysService::class.java))
+        } catch (e: Throwable) {
+        }
+        tts?.stop()
+        tts?.shutdown()
+        tts = null
         stopPlayer()
         stopCompass()
         pool?.release()
@@ -583,6 +746,174 @@ class LiveCountdownReceiver : BroadcastReceiver() {
 }
 """
 
+KEYS_KOTLIN = """package __PKG__
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ServiceInfo
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import android.media.VolumeProvider
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.PowerManager
+
+// جسر بين الخدمة والواجهة: تضبطه MainActivity لتصل ضغطات الأزرار إلى Dart
+object KeysBridge {
+    @Volatile
+    var sink: (() -> Unit)? = null
+}
+
+// خدمة أمامية تُبقي جلسة وسائط بصوت بعيد: النظام يوجّه إليها رفع/خفض الصوت والشاشة مطفأة.
+// تعمل (جلسة نشطة وصمت متواصل) عند إطفاء الشاشة فقط، وتُعطَّل عند إضاءتها كي لا تتدخل في بقية التطبيقات.
+class TasbihKeysService : Service() {
+    private var session: MediaSession? = null
+    private var track: AudioTrack? = null
+    private var receiver: BroadcastReceiver? = null
+    private val main = Handler(Looper.getMainLooper())
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        goForeground()
+        if (session == null) setup()
+        return START_NOT_STICKY
+    }
+
+    private fun goForeground() {
+        val nm = getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(
+                NotificationChannel("tasbih_keys", "المسبحة بأزرار الصوت", NotificationManager.IMPORTANCE_LOW)
+            )
+        }
+        val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "tasbih_keys") else Notification.Builder(this)
+        val icon = resources.getIdentifier("ic_stat_adhan", "drawable", packageName)
+        builder.setSmallIcon(if (icon != 0) icon else android.R.drawable.ic_dialog_info)
+            .setContentTitle("المسبحة تعدّ بأزرار الصوت")
+            .setContentText("اضغط رفع الصوت أو خفضه للعدّ، حتى والشاشة مطفأة")
+            .setOngoing(true)
+        val launch = packageManager.getLaunchIntentForPackage(packageName)
+        if (launch != null) {
+            builder.setContentIntent(
+                PendingIntent.getActivity(this, 0, launch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            )
+        }
+        val n = builder.build()
+        if (Build.VERSION.SDK_INT >= 29) {
+            startForeground(7101, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+        } else {
+            startForeground(7101, n)
+        }
+    }
+
+    private fun setup() {
+        val s = MediaSession(this, "rafiq_tasbih_keys")
+        s.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS or MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS)
+        val vp = object : VolumeProvider(VolumeProvider.VOLUME_CONTROL_RELATIVE, 100, 50) {
+            override fun onAdjustVolume(direction: Int) {
+                if (direction != 0) main.post { KeysBridge.sink?.invoke() }
+            }
+        }
+        s.setPlaybackToRemote(vp)
+        s.setPlaybackState(
+            PlaybackState.Builder()
+                .setActions(0L)
+                .setState(PlaybackState.STATE_PLAYING, 0L, 1f)
+                .build()
+        )
+        session = s
+
+        // صمت متواصل: يجعل النظام يعدّ التطبيق مشغّلًا للوسائط فيوجّه إليه أزرار الصوت
+        val frames = 8000
+        val t = AudioTrack.Builder()
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build()
+            )
+            .setAudioFormat(
+                AudioFormat.Builder()
+                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                    .setSampleRate(8000)
+                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                    .build()
+            )
+            .setBufferSizeInBytes(frames * 2)
+            .setTransferMode(AudioTrack.MODE_STATIC)
+            .build()
+        t.write(ShortArray(frames), 0, frames)
+        t.setLoopPoints(0, frames, -1)
+        track = t
+
+        val r = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action == Intent.ACTION_SCREEN_OFF) activate() else deactivate()
+            }
+        }
+        receiver = r
+        val f = IntentFilter()
+        f.addAction(Intent.ACTION_SCREEN_OFF)
+        f.addAction(Intent.ACTION_SCREEN_ON)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(r, f, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(r, f)
+        }
+
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (pm.isInteractive) deactivate() else activate()
+    }
+
+    private fun activate() {
+        session?.isActive = true
+        try {
+            track?.play()
+        } catch (e: Throwable) {
+        }
+    }
+
+    private fun deactivate() {
+        session?.isActive = false
+        try {
+            track?.pause()
+        } catch (e: Throwable) {
+        }
+    }
+
+    override fun onDestroy() {
+        receiver?.let {
+            try {
+                unregisterReceiver(it)
+            } catch (e: Throwable) {
+            }
+        }
+        receiver = null
+        try {
+            track?.stop()
+        } catch (e: Throwable) {
+        }
+        track?.release()
+        track = null
+        session?.release()
+        session = null
+        super.onDestroy()
+    }
+}
+"""
 acts = list((ROOT / "app/src/main").rglob("MainActivity.kt"))
 if not acts:
     errors.append("لم أجد MainActivity.kt")
@@ -594,6 +925,7 @@ else:
     else:
         acts[0].write_text(KOTLIN.replace("__PKG__", pm.group(1)), encoding="utf-8")
         (acts[0].parent / "LiveCountdown.kt").write_text(LIVE_KOTLIN.replace("__PKG__", pm.group(1)), encoding="utf-8")
+        (acts[0].parent / "TasbihKeys.kt").write_text(KEYS_KOTLIN.replace("__PKG__", pm.group(1)), encoding="utf-8")
         print("✓ MainActivity: قناة معاينة الأذان من res/raw + LiveCountdown.kt (تحديث حي)")
 
 # يمنع مقلّص الموارد من حذف أصوات الأذان (تُستدعى بالاسم النصي لا بمرجع مباشر)

@@ -28,7 +28,7 @@ flutter:
   fonts:
     - family: UthmanicHafs
       fonts:
-        - asset: assets/fonts/UthmanicHafs1Ver09.ttf
+        - asset: assets/fonts/UthmanicHafs_v22.ttf
 
   shaders:
     - assets/shaders/page_curl.frag

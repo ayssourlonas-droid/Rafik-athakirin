@@ -88,7 +88,7 @@ class Repo {
   Repo._();
   static final Repo i = Repo._();
 
-  static const String basmala = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ'; // مطابقة حرفيًا لنص الفاتحة آية 1 في البيانات (يتحقق منها tools/verify_quran.py)
+  static const String basmala = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ'; // مطابقة حرفيًا لنص الفاتحة آية 1 في بيانات المجمع (يتحقق منها tools/verify_quran.py)
   static const int pageCount = 604;
 
   List<Surah> surahs = const [];
@@ -105,8 +105,8 @@ class Repo {
       final m = idx[i];
       final ayahs = (q[i] as Map<String, dynamic>)['ayahs'] as List;
       final texts = ayahs.map((e) => e.toString()).toList();
-      // الآية الأولى في البيانات تبدأ بالبسملة في كل السور عدا الفاتحة والتوبة، والواجهات
-      // تعرضها عنوانًا مستقلًا، فنحذفها من نص الآية كي لا تتكرر (وكي لا يلوّث البحثَ تكرارُها).
+      // نص المجمع لا يضع البسملة داخل الآية الأولى، فلا يُحذف شيء عادةً. نُبقي الحذف احتياطًا
+      // إن وُجدت بسملة في بداية الآية الأولى (تكرارها يلوّث البحث وتعرضها الواجهات عنوانًا مستقلًا).
       if ((m['n'] as int) != 1 && texts.isNotEmpty) texts[0] = _stripBasmala(texts[0]);
       out.add(Surah(
         n: m['n'] as int,

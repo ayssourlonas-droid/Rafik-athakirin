@@ -9,7 +9,10 @@ import 'data_format.dart';
 import 'data_repo.dart';
 import 'data_settings.dart';
 import 'data_tasbih.dart';
+import 'service_keys.dart';
 import 'service_sfx.dart';
+import 'sheet_tasbih_history.dart';
+import 'sheet_tasbih_options.dart';
 import 'theme_app.dart';
 
 class TasbihScreen extends StatefulWidget {
@@ -28,15 +31,57 @@ class _TasbihScreenState extends State<TasbihScreen> with SingleTickerProviderSt
   bool _pressed = false;
   String? _flash;
   Timer? _flashTimer;
+  DateTime _lastKey = DateTime.fromMillisecondsSinceEpoch(0);
+  bool _lastWasUndo = false;
 
   @override
   void initState() {
     super.initState();
-    Sfx.load(const ['tasbih_tick', 'tasbih_done']);
+    Sfx.load(const ['tasbih_tick', 'tasbih_done', 'tasbih_undo']);
+    _applyKeys();
+  }
+
+  // يربط أزرار الصوت وإبقاء الشاشة مضاءة بحسب الخيارات (يُستدعى عند الفتح وعند تغيير الخيارات)
+  void _applyKeys() {
+    if (_t.volumeKeys) {
+      VolumeKeys.onPress = _onKey;
+      VolumeKeys.start(screenOff: _t.keysScreenOff);
+    } else {
+      VolumeKeys.onPress = null;
+      VolumeKeys.stop();
+      VolumeKeys.stopSpeak();
+    }
+    VolumeKeys.keepAwake(_t.keepAwake);
+  }
+
+  // ضغطة على رفع/خفض الصوت: تُحسب تسبيحة، وضغطتان سريعتان متتاليتان تتراجعان عن الأولى
+  void _onKey() {
+    if (!mounted) return;
+    final now = DateTime.now();
+    final quick = now.difference(_lastKey) < const Duration(milliseconds: 350);
+    _lastKey = now;
+    if (quick && !_lastWasUndo && _t.canUndo) {
+      _lastWasUndo = true;
+      _t.undo();
+      VolumeKeys.stopSpeak();
+      if (_t.sound) Sfx.play('tasbih_undo');
+      HapticFeedback.heavyImpact();
+      _showFlash('تراجع');
+      return;
+    }
+    _lastWasUndo = false;
+    final d = _t.active; // نلتقط الذكر قبل العدّ (قد تنتقل المرحلة بعد هذه الضغطة)
+    _tap();
+    if (_t.keysSpeak && d.id != 'free') VolumeKeys.speak(d.text);
   }
 
   @override
   void dispose() {
+    VolumeKeys.onPress = null;
+    VolumeKeys.stop();
+    VolumeKeys.stopSpeak();
+    VolumeKeys.keepAwake(false);
+    _t.flush();
     _pulse.dispose();
     _flashTimer?.cancel();
     super.dispose();
@@ -406,6 +451,12 @@ class _TasbihScreenState extends State<TasbihScreen> with SingleTickerProviderSt
               ],
             ),
           ),
+          if (_t.all.length > kDhikrs.length)
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text('اضغط مطوّلًا على ذكر من أذكارك المخصصة لحذفه',
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+            ),
           const SizedBox(height: 12),
           if (_t.isSequence)
             Text(
@@ -427,10 +478,9 @@ class _TasbihScreenState extends State<TasbihScreen> with SingleTickerProviderSt
           Expanded(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTapDown: (_) {
-                setState(() => _pressed = true);
-                _tap();
-              },
+              // العدّ عند اكتمال اللمسة (رفع الإصبع) فلا تُعدّ لمسة عابرة أو بداية سحب
+              onTapDown: (_) => setState(() => _pressed = true),
+              onTap: _tap,
               onTapUp: (_) => setState(() => _pressed = false),
               onTapCancel: () => setState(() => _pressed = false),
               child: Center(
@@ -469,7 +519,7 @@ class _TasbihScreenState extends State<TasbihScreen> with SingleTickerProviderSt
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: count > 0 ? _t.undo : null,
+                  onPressed: _t.canUndo ? _t.undo : null,
                   icon: const Icon(Icons.undo, size: 18),
                   label: const Text('تراجع'),
                   style: btn,
@@ -507,6 +557,20 @@ class _TasbihScreenState extends State<TasbihScreen> with SingleTickerProviderSt
     return AppScaffold(
       title: 'المسبحة',
       actions: [
+        IconButton(
+          tooltip: 'أزرار الصوت والشاشة',
+          icon: Icon(Icons.volume_up_outlined,
+              color: _t.volumeKeys ? AppColors.gold : AppColors.textMuted),
+          onPressed: () => showTasbihOptions(context, onChanged: () {
+            _applyKeys();
+            setState(() {});
+          }),
+        ),
+        IconButton(
+          tooltip: 'سجل الأيام',
+          icon: const Icon(Icons.history, color: AppColors.gold),
+          onPressed: () => showTasbihHistory(context),
+        ),
         IconButton(
           tooltip: 'التذكيرات',
           icon: const Icon(Icons.notifications_active_outlined, color: AppColors.gold),
