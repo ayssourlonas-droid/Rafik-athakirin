@@ -12,12 +12,12 @@ on:
         required: false
         default: ""
       clean:
-        description: "yes = حذف كل شيء ثم لصق محتوى الزيب فقط | no = لصق فوق القديم دون حذف"
+        description: "no = لصق فوق القديم دون حذف (الأأمن، الافتراضي) | yes = حذف كل شيء ثم لصق محتوى الزيب فقط (تأكد أن الزيب كامل)"
         type: choice
         options:
-          - "yes"
           - "no"
-        default: "yes"
+          - "yes"
+        default: "no"
 
 permissions:
   contents: write

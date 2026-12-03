@@ -15,16 +15,21 @@ jobs:
 
       # يفشل البناء إن تغيّر حرف واحد في بيانات القرآن أو تفسيره أو خطه عن البصمات المسجّلة
       - name: التحقق من سلامة نص القرآن
-        run: python3 tools/verify_quran.py
+        run: |
+          pip install fonttools
+          python3 tools/verify_quran.py
 
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
 
+      # الإصدار مثبّت عمدًا: patch_android.py يعدّل ملفات أندرويد المُولَّدة بالتعبيرات النمطية،
+      # فقد ينكسر البناء إن تغيّر قالب Flutter فجأة. للترقية: غيّر الرقم أدناه ثم جرّب البناء.
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: "3.50.1"
           cache: true
 
       # مجلد android يُولَّد هنا ولا يُرفع. ننسخ احتياطيًا ملفاتنا ونعيدها بعد التوليد
@@ -51,10 +56,47 @@ jobs:
 
       - run: flutter pub get
 
+      # التوقيع: أضف الأسرار الأربعة في Settings ← Secrets and variables ← Actions
+      # (ANDROID_KEYSTORE_BASE64 وANDROID_KEYSTORE_PASSWORD وANDROID_KEY_ALIAS وANDROID_KEY_PASSWORD).
+      # دونها يُبنى بتوقيع التطوير (يصلح للتجربة فقط، ولا يقبله Google Play).
+      - name: تجهيز التوقيع
+        id: sign
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > android/app/upload-keystore.jks
+            {
+              echo "storePassword=$KS_PASS"
+              echo "keyPassword=$KEY_PASS"
+              echo "keyAlias=$KEY_ALIAS"
+              echo "storeFile=upload-keystore.jks"
+            } > android/key.properties
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "✓ البناء موقَّع بمفتاح الرفع"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::لا أسرار توقيع: البناء بتوقيع التطوير ولا يصلح للنشر"
+          fi
+
+      # رقم النسخة (versionCode) = رقم تشغيل الـ workflow، فيزيد وحده مع كل بناء كما يشترط Google Play
       - name: بناء APK
-        run: flutter build apk --release --target-platform android-arm64
+        run: flutter build apk --release --target-platform android-arm64 --build-number=${{ github.run_number }}
+
+      - name: بناء AAB (للنشر على Google Play)
+        if: steps.sign.outputs.signed == 'true'
+        run: flutter build appbundle --release --build-number=${{ github.run_number }}
 
       - uses: actions/upload-artifact@v4
         with:
           name: rafiq-adhakirin-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+
+      - uses: actions/upload-artifact@v4
+        if: steps.sign.outputs.signed == 'true'
+        with:
+          name: rafiq-adhakirin-aab
+          path: build/app/outputs/bundle/release/app-release.aab
