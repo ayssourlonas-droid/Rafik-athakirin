@@ -181,8 +181,9 @@ ThemeData buildAppTheme() {
     ),
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: <TargetPlatform, PageTransitionsBuilder>{
+        // التطبيق لأندرويد فقط. أُزيل مُنشئ iOS لأن CupertinoPageTransitionsBuilder
+        // لم يعد يُصدَّر من material.dart في Flutter 3.50 (فشل البناء: Method not found).
         TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
-        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
       },
     ),
   );
