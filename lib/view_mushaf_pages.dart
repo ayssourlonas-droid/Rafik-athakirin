@@ -13,9 +13,26 @@ import 'fx_page_curl.dart';
 import 'theme_app.dart';
 
 class MushafPagesView extends StatefulWidget {
-  const MushafPagesView({super.key, required this.initialPage, this.onPageChanged});
+  const MushafPagesView({
+    super.key,
+    required this.initialPage,
+    this.onPageChanged,
+    this.immersive = false,
+    this.leading,
+    this.actions = const <Widget>[],
+  });
 
   final int initialPage;
+
+  /// وضع ملء الشاشة: الصفحة تملأ المساحة كلها بهوامش جانبية صغيرة، وشريطا الأدوات
+  /// (الأيقونات في الأعلى، ورقم الصفحة والأسهم في الأسفل) يظهران ويختفيان بلمسة على الصفحة.
+  final bool immersive;
+
+  /// أيقونة البداية في الشريط العلوي (زر الرجوع) في الوضع الغامر.
+  final Widget? leading;
+
+  /// أيقونات الشريط العلوي في الوضع الغامر.
+  final List<Widget> actions;
 
   /// يُستدعى عند فتح صفحة (لحفظ آخر صفحة). لا تستدعِ setState في الأب منه.
   final ValueChanged<int>? onPageChanged;
@@ -45,7 +62,16 @@ class _MushafPagesViewState extends State<MushafPagesView>
   double _accum = 0;
   double _origin = 0;
   double _width = 360;
+  double _height = 640;
   String _warmKey = '';
+
+  // عشوائية الورقة: بذرة جديدة لكل تقليبة، وميل الثنية يتبع موضع الإصبع عموديًا
+  final math.Random _rng = math.Random();
+  double _seed = 0;
+  double _tilt = 0;
+  double _touchY = 0.5;
+
+  bool _chrome = false; // ظهور شريطي الأدوات (الوضع الغامر فقط)
 
   @override
   void initState() {
@@ -74,6 +100,11 @@ class _MushafPagesViewState extends State<MushafPagesView>
   }
 
   double _clamp01(double v) => v < 0 ? 0 : (v > 1 ? 1 : v);
+
+  // الإصبع في الأعلى: الطرف العلوي يسبق (ميل موجب)؛ في الأسفل: العكس
+  double _tiltForTouch(double y) => ((0.5 - y) * 0.55).clamp(-0.3, 0.3).toDouble();
+
+  double _normY(double dy) => _height > 0 ? (dy / _height).clamp(0.0, 1.0).toDouble() : 0.5;
 
   // ───────── التقاط لقطة الصفحة الحالية ─────────
   Future<ui.Image?> _captureImage() async {
@@ -104,6 +135,9 @@ class _MushafPagesViewState extends State<MushafPagesView>
     setState(() {
       _snap = img;
       _curling = true;
+      _seed = _rng.nextDouble();
+      // بالسحب: الميل من موضع الإصبع؛ بالزر: ورقة تُرفع من ركنها السفلي بميل متفاوت
+      _tilt = fromDrag ? _tiltForTouch(_touchY) : -(0.10 + 0.12 * _seed);
       _goingNext = next;
       _dest = _page + (next ? 1 : -1);
       _origin = (fromDrag && !pending) ? _accum * sign : 0;
@@ -202,15 +236,21 @@ class _MushafPagesViewState extends State<MushafPagesView>
     if (_busy) return;
     _accum = 0;
     _releasePending = false;
+    _touchY = _normY(d.localPosition.dy);
+    if (_chrome) setState(() => _chrome = false); // البدء بالتقليب يُخفي الأشرطة
   }
 
   void _onUpdate(DragUpdateDetails d) {
     if (_busy) return;
     _accum += d.delta.dx;
+    _touchY += (_normY(d.localPosition.dy) - _touchY) * 0.35; // تنعيم حركة الإصبع العمودية
     if (_curling) {
       final sign = _goingNext ? 1.0 : -1.0;
       final p = ((_accum * sign) - _origin) / (_width * _curlTravel);
-      setState(() => _progress = _clamp01(p));
+      setState(() {
+        _progress = _clamp01(p);
+        _tilt += (_tiltForTouch(_touchY) - _tilt) * 0.25;
+      });
       return;
     }
     if (_capturing || _shader == null) return;
@@ -287,57 +327,130 @@ class _MushafPagesViewState extends State<MushafPagesView>
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        _navBar(),
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                _width = constraints.maxWidth;
-                _prewarmNeighbors(constraints.maxWidth, constraints.maxHeight);
-                return GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onHorizontalDragStart: _onStart,
-                  onHorizontalDragUpdate: _onUpdate,
-                  onHorizontalDragEnd: _onEnd,
-                  onHorizontalDragCancel: () => _onEnd(DragEndDetails()),
-                  child: Stack(
-                    children: [
-                      // الصفحة الحالية (تُلتقط منها اللقطة)
-                      Positioned.fill(
-                        child: RepaintBoundary(
-                          key: _captureKey,
-                          child: MushafPaperPage(key: ValueKey('p$_page'), page: _page),
+  /// منطقة الصفحة: لقطة الالتواء + الصفحة الحالية والوجهة + التقاط السحب واللمس.
+  Widget _pageArea(EdgeInsets padding) {
+    return Padding(
+      padding: padding,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          _width = constraints.maxWidth;
+          _height = constraints.maxHeight;
+          _prewarmNeighbors(constraints.maxWidth, constraints.maxHeight);
+          return GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.immersive ? () => setState(() => _chrome = !_chrome) : null,
+            onHorizontalDragStart: _onStart,
+            onHorizontalDragUpdate: _onUpdate,
+            onHorizontalDragEnd: _onEnd,
+            onHorizontalDragCancel: () => _onEnd(DragEndDetails()),
+            child: Stack(
+              children: [
+                // الصفحة الحالية (تُلتقط منها اللقطة)
+                Positioned.fill(
+                  child: RepaintBoundary(
+                    key: _captureKey,
+                    child: MushafPaperPage(key: ValueKey('p$_page'), page: _page),
+                  ),
+                ),
+                // الصفحة الوجهة تحت الالتواء لتنكشف تدريجيًا
+                if (_curling)
+                  Positioned.fill(
+                    child: MushafPaperPage(key: ValueKey('d$_dest'), page: _dest),
+                  ),
+                // اللقطة المؤقتة مع الشيدر
+                if (_curling && _snap != null && _shader != null)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: CustomPaint(
+                        painter: CurlPainter(
+                          shader: _shader!,
+                          image: _snap!,
+                          progress: _progress,
+                          dir: _goingNext ? 1.0 : -1.0,
+                          tilt: _tilt,
+                          seed: _seed,
                         ),
                       ),
-                      // الصفحة الوجهة تحت الالتواء لتنكشف تدريجيًا
-                      if (_curling)
-                        Positioned.fill(
-                          child: MushafPaperPage(key: ValueKey('d$_dest'), page: _dest),
-                        ),
-                      // اللقطة المؤقتة مع الشيدر
-                      if (_curling && _snap != null && _shader != null)
-                        Positioned.fill(
-                          child: IgnorePointer(
-                            child: CustomPaint(
-                              painter: CurlPainter(
-                                shader: _shader!,
-                                image: _snap!,
-                                progress: _progress,
-                                dir: _goingNext ? 1.0 : -1.0,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
+                    ),
                   ),
-                );
-              },
+              ],
             ),
+          );
+        },
+      ),
+    );
+  }
+
+  /// شريط يظهر ويختفي بتلاشٍ، بخلفية متدرّجة لا تلتقط اللمس (تمرّره إلى الصفحة تحتها).
+  Widget _chromeBar({required bool top, required Widget child}) {
+    return Positioned(
+      top: top ? 0 : null,
+      bottom: top ? null : 0,
+      left: 0,
+      right: 0,
+      child: IgnorePointer(
+        ignoring: !_chrome,
+        child: AnimatedOpacity(
+          opacity: _chrome ? 1 : 0,
+          duration: const Duration(milliseconds: 180),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: top ? Alignment.topCenter : Alignment.bottomCenter,
+                        end: top ? Alignment.bottomCenter : Alignment.topCenter,
+                        colors: [
+                          AppColors.bgDeep.withValues(alpha: 0.96),
+                          AppColors.bgDeep.withValues(alpha: 0.0),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              child,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.immersive) {
+      return Column(
+        children: [
+          _navBar(),
+          Expanded(child: _pageArea(const EdgeInsets.fromLTRB(12, 0, 12, 12))),
+        ],
+      );
+    }
+    // وضع ملء الشاشة: الصفحة تأخذ كل المساحة (هامش جانبي صغير)، والأشرطة فوقها
+    return Stack(
+      children: [
+        Positioned.fill(child: _pageArea(const EdgeInsets.all(6))),
+        _chromeBar(
+          top: true,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(6, 4, 6, 22),
+            child: Row(
+              children: [
+                if (widget.leading != null) widget.leading!,
+                const Spacer(),
+                ...widget.actions,
+              ],
+            ),
+          ),
+        ),
+        _chromeBar(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(0, 22, 0, 4),
+            child: _navBar(),
           ),
         ),
       ],

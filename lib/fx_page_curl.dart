@@ -19,6 +19,8 @@ class CurlPainter extends CustomPainter {
     required this.image,
     required this.progress,
     required this.dir,
+    this.tilt = 0,
+    this.seed = 0,
   });
 
   final ui.FragmentShader shader;
@@ -30,6 +32,12 @@ class CurlPainter extends CustomPainter {
   /// +1 الصفحة التالية (تبدأ الثنية من اليسار)، -1 السابقة (من اليمين)
   final double dir;
 
+  /// ميل خط الثنية: موجب = الطرف العلوي يسبق (الإصبع في الأعلى)، سالب = السفلي يسبق
+  final double tilt;
+
+  /// بذرة عشوائية (0..1) تتغيّر مع كل تقليبة فيختلف تموّج الورقة وارتجافها
+  final double seed;
+
   @override
   void paint(Canvas canvas, Size size) {
     shader.setFloat(0, size.width);
@@ -40,11 +48,17 @@ class CurlPainter extends CustomPainter {
     shader.setFloat(5, 0.96); // لون ظهر الورقة (أحمر)
     shader.setFloat(6, 0.93); // أخضر
     shader.setFloat(7, 0.84); // أزرق
+    shader.setFloat(8, tilt);
+    shader.setFloat(9, seed);
     shader.setImageSampler(0, image);
     canvas.drawRect(Offset.zero & size, Paint()..shader = shader);
   }
 
   @override
   bool shouldRepaint(covariant CurlPainter old) =>
-      old.progress != progress || old.image != image || old.dir != dir;
+      old.progress != progress ||
+      old.image != image ||
+      old.dir != dir ||
+      old.tilt != tilt ||
+      old.seed != seed;
 }
