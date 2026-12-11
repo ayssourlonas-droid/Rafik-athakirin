@@ -87,9 +87,9 @@ if kts.exists():
     if "keystoreProps" not in g:
         load = (
             'val keystoreFile = rootProject.file("key.properties")\n'
-            'val keystoreProps = java.util.Properties()\n'
+            'val keystoreProps = Properties()\n'
             'if (keystoreFile.exists()) {\n'
-            '    keystoreFile.inputStream().use { keystoreProps.load(it) }\n'
+            '    keystoreProps.load(FileInputStream(keystoreFile))\n'
             '}\n\n'
         )
         sign = (
@@ -105,6 +105,8 @@ if kts.exists():
             '    }\n'
         )
         g, n1 = re.subn(r"^android\s*\{", lambda m: load + m.group(0) + sign, g, count=1, flags=re.M)
+        # الاستيراد يجب أن يكون في أعلى الملف قبل أي كتلة (وإلا فـ java.util يُفهم إضافة Gradle لا حزمة)
+        g = "import java.io.FileInputStream\nimport java.util.Properties\n\n" + g
         g, n2 = re.subn(
             r'signingConfig\s*=\s*signingConfigs\.getByName\("debug"\)',
             lambda m: 'signingConfig = if (keystoreFile.exists()) signingConfigs.getByName("release") else signingConfigs.getByName("debug")',
