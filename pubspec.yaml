@@ -1,7 +1,7 @@
-name: rafiq_adhakirin
-description: رفيق الذاكرين — تطبيق إسلامي (قرآن، تفسير، مصحف).
+name: gamehub
+description: تطبيق ألعاب ويب مرخّصة (Flutter) — نسخة معاد كتابتها من مشروع Godot "khayal".
 publish_to: "none"
-version: 0.1.0+1
+version: 2.1.0+1
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
@@ -9,26 +9,50 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  shared_preferences: ^2.2.3
-  scrollable_positioned_list: ^0.3.8
-  flutter_local_notifications: ^19.0.0
-  geolocator: ^13.0.2
-  timezone: ^0.10.0
+  webview_flutter: ^4.9.0
+  google_mobile_ads: ^5.2.0
+  shared_preferences: ^2.3.2
+  audioplayers: ^6.1.0
+  audio_session: ^0.1.21 # كشف السماعات/الكاسك لعرض أيقونتها في مشغّل الصوت
+  url_launcher: ^6.3.0
+  package_info_plus: ^8.0.2
+  http: ^1.2.2
+  google_mlkit_translation: ^0.11.0 # ترجمة على الجهاز لنصوص اللعبة التي بُنيت وقت اللعب
+  device_info_plus: ^10.1.2
+  unity_levelplay_mediation: 9.2.0
+  # [مشغل الأفلام]
+  media_kit: 1.1.11
+  media_kit_video: 1.2.5
+  media_kit_libs_android_video: 1.3.6
+  wakelock_plus: ^1.2.8
+  screen_brightness: 1.0.1 # سطوع الشاشة بسحب الإصبع في مشغّل الأفلام (سطوع التطبيق فقط بلا أذونات)
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.1
 
 flutter:
   uses-material-design: true
-
-  # كل مسارات الملفات الإضافية تُعرَّف هنا مرة واحدة (لا تحتاج لمسها عند الرفع)
-  assets:
-    - assets/data/
-    - assets/data/tafsir_muyassar/
-    - assets/models/
-    - assets/images/
-
   fonts:
-    - family: UthmanicHafs
+    - family: Tajawal
       fonts:
-        - asset: assets/fonts/UthmanicHafs_v22.ttf
-
+        - asset: assets/fonts/Tajawal-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Tajawal-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Tajawal-ExtraBold.ttf
+          weight: 800
+  assets:
+    - assets/images/
+    - assets/audio/
+    - assets/sfx/
   shaders:
-    - assets/shaders/page_curl.frag
+    - lib/net_loader.frag
+    - lib/button_glow.frag
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/images/app_icon.png"
