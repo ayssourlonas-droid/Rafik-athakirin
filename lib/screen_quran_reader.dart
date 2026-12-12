@@ -20,7 +20,7 @@ class QuranReaderScreen extends StatefulWidget {
 }
 
 class _QuranReaderScreenState extends State<QuranReaderScreen> {
-  int _mode = 0; // 0 بطاقات، 1 صفحة متصلة، 2 مصحف حقيقي
+  int _mode = Bookmarks.i.lastMode; // 0 بطاقات، 1 صفحة متصلة، 2 مصحف حقيقي (آخر نوع استُخدم)
   final Future<void> _pages = Repo.i.loadPages();
 
   @override
@@ -75,7 +75,10 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
                 ButtonSegment<int>(value: 2, label: Text('المصحف')),
               ],
               selected: {_mode},
-              onSelectionChanged: (v) => setState(() => _mode = v.first),
+              onSelectionChanged: (v) {
+                setState(() => _mode = v.first);
+                Bookmarks.i.setLastMode(v.first);
+              },
               style: SegmentedButton.styleFrom(
                 foregroundColor: AppColors.textLight,
                 selectedForegroundColor: AppColors.bgDeep,

@@ -19,12 +19,11 @@ class HomeScreen extends StatelessWidget {
   // صور الواجهة في assets/images بصيغة WebP: a1a الإعدادات، a1b القبلة، a1c المسبحة، a1d القرآن
   static const List<_Tile> _tiles = [
     _Tile('📖', 'القرآن الكريم', true, asset: 'assets/images/a1d.webp'),
-    _Tile('📜', 'الأحاديث', true, icon: Icons.auto_stories),
+    _Tile('📜', 'الأحاديث والسيرة', true, asset: 'assets/images/ic_hadith.webp'),
     _Tile('🤲', 'الوضوء والصلاة', false, icon: Icons.water_drop),
     _Tile('💚', 'الأذكار', false, icon: Icons.favorite),
     _Tile('📿', 'المسبحة', true, asset: 'assets/images/a1c.webp'),
     _Tile('🕌', 'أوقات الصلاة', true, icon: Icons.mosque),
-    _Tile('📜', 'قصص السيرة', false, icon: Icons.history_edu),
     _Tile('🧭', 'اتجاه القبلة', true, asset: 'assets/images/a1b.webp'),
     _Tile('📗', 'ورد القرآن', true, icon: Icons.bookmark_added),
     _Tile('✨', 'الأسماء الحسنى', true, icon: Icons.auto_awesome),
@@ -38,7 +37,7 @@ class HomeScreen extends StatelessWidget {
           screen = const PrayerTimesScreen();
         case 'المسبحة':
           screen = const TasbihScreen();
-        case 'الأحاديث':
+        case 'الأحاديث والسيرة':
           screen = const HadithListScreen();
         case 'اتجاه القبلة':
           screen = const QiblaScreen();

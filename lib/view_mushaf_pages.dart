@@ -18,21 +18,25 @@ class MushafPagesView extends StatefulWidget {
     required this.initialPage,
     this.onPageChanged,
     this.immersive = false,
-    this.leading,
-    this.actions = const <Widget>[],
+    this.chromeVisible = false,
+    this.onToggleChrome,
+    this.onHideChrome,
   });
 
   final int initialPage;
 
-  /// وضع ملء الشاشة: الصفحة تملأ المساحة كلها بهوامش جانبية صغيرة، وشريطا الأدوات
-  /// (الأيقونات في الأعلى، ورقم الصفحة والأسهم في الأسفل) يظهران ويختفيان بلمسة على الصفحة.
+  /// وضع ملء الشاشة: الصفحة تملأ المساحة كلها بهوامش جانبية صغيرة. شريط الأسفل (رقم الصفحة
+  /// والأسهم) يتبع [chromeVisible]؛ والشاشة الأم تملك الشريط العلوي وحالة الظهور.
   final bool immersive;
 
-  /// أيقونة البداية في الشريط العلوي (زر الرجوع) في الوضع الغامر.
-  final Widget? leading;
+  /// هل الأشرطة ظاهرة الآن (تتحكم بها الشاشة الأم).
+  final bool chromeVisible;
 
-  /// أيقونات الشريط العلوي في الوضع الغامر.
-  final List<Widget> actions;
+  /// لمسة على الصفحة (تُظهر الأشرطة أو تُخفيها).
+  final VoidCallback? onToggleChrome;
+
+  /// بدء سحب التقليب (يُخفي الأشرطة).
+  final VoidCallback? onHideChrome;
 
   /// يُستدعى عند فتح صفحة (لحفظ آخر صفحة). لا تستدعِ setState في الأب منه.
   final ValueChanged<int>? onPageChanged;
@@ -70,8 +74,6 @@ class _MushafPagesViewState extends State<MushafPagesView>
   double _seed = 0;
   double _tilt = 0;
   double _touchY = 0.5;
-
-  bool _chrome = false; // ظهور شريطي الأدوات (الوضع الغامر فقط)
 
   @override
   void initState() {
@@ -237,7 +239,7 @@ class _MushafPagesViewState extends State<MushafPagesView>
     _accum = 0;
     _releasePending = false;
     _touchY = _normY(d.localPosition.dy);
-    if (_chrome) setState(() => _chrome = false); // البدء بالتقليب يُخفي الأشرطة
+    widget.onHideChrome?.call(); // البدء بالتقليب يُخفي الأشرطة
   }
 
   void _onUpdate(DragUpdateDetails d) {
@@ -338,7 +340,7 @@ class _MushafPagesViewState extends State<MushafPagesView>
           _prewarmNeighbors(constraints.maxWidth, constraints.maxHeight);
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: widget.immersive ? () => setState(() => _chrome = !_chrome) : null,
+            onTap: widget.immersive ? widget.onToggleChrome : null,
             onHorizontalDragStart: _onStart,
             onHorizontalDragUpdate: _onUpdate,
             onHorizontalDragEnd: _onEnd,
@@ -381,17 +383,16 @@ class _MushafPagesViewState extends State<MushafPagesView>
     );
   }
 
-  /// شريط يظهر ويختفي بتلاشٍ، بخلفية متدرّجة لا تلتقط اللمس (تمرّره إلى الصفحة تحتها).
-  Widget _chromeBar({required bool top, required Widget child}) {
+  /// شريط الأسفل (الأسهم ورقم الصفحة): يظهر ويختفي بتلاشٍ، وخلفيته المتدرّجة لا تلتقط اللمس.
+  Widget _bottomBar() {
     return Positioned(
-      top: top ? 0 : null,
-      bottom: top ? null : 0,
+      bottom: 0,
       left: 0,
       right: 0,
       child: IgnorePointer(
-        ignoring: !_chrome,
+        ignoring: !widget.chromeVisible,
         child: AnimatedOpacity(
-          opacity: _chrome ? 1 : 0,
+          opacity: widget.chromeVisible ? 1 : 0,
           duration: const Duration(milliseconds: 180),
           child: Stack(
             children: [
@@ -400,8 +401,8 @@ class _MushafPagesViewState extends State<MushafPagesView>
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
-                        begin: top ? Alignment.topCenter : Alignment.bottomCenter,
-                        end: top ? Alignment.bottomCenter : Alignment.topCenter,
+                        begin: Alignment.bottomCenter,
+                        end: Alignment.topCenter,
                         colors: [
                           AppColors.bgDeep.withValues(alpha: 0.96),
                           AppColors.bgDeep.withValues(alpha: 0.0),
@@ -411,7 +412,10 @@ class _MushafPagesViewState extends State<MushafPagesView>
                   ),
                 ),
               ),
-              child,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(0, 22, 0, 4),
+                child: _navBar(),
+              ),
             ],
           ),
         ),
@@ -429,30 +433,11 @@ class _MushafPagesViewState extends State<MushafPagesView>
         ],
       );
     }
-    // وضع ملء الشاشة: الصفحة تأخذ كل المساحة (هامش جانبي صغير)، والأشرطة فوقها
+    // وضع ملء الشاشة: الصفحة تأخذ كل المساحة (هامش جانبي صغير)، وشريط الأسفل فوقها
     return Stack(
       children: [
         Positioned.fill(child: _pageArea(const EdgeInsets.all(6))),
-        _chromeBar(
-          top: true,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(6, 4, 6, 22),
-            child: Row(
-              children: [
-                if (widget.leading != null) widget.leading!,
-                const Spacer(),
-                ...widget.actions,
-              ],
-            ),
-          ),
-        ),
-        _chromeBar(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(0, 22, 0, 4),
-            child: _navBar(),
-          ),
-        ),
+        _bottomBar(),
       ],
     );
   }

@@ -1,4 +1,4 @@
-// وضع البطاقات: كل آية بطاقة مستقلة، فيها زر التفسير وعلامتان مرجعيتان (حمراء/زرقاء).
+// وضع البطاقات: كل آية بطاقة ورقية (بلون المصحف وحبره)، فيها زر التفسير وعلامتان مرجعيتان (حمراء/زرقاء).
 import 'package:flutter/material.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
@@ -26,20 +26,23 @@ class AyahCardsView extends StatelessWidget {
     return ScrollablePositionedList.builder(
       itemCount: total,
       initialScrollIndex: start,
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 24),
       itemBuilder: (context, i) {
         if (header == 1 && i == 0) {
-          return const Padding(
-            padding: EdgeInsets.symmetric(vertical: 14),
-            child: Center(
-              child: Text(
-                Repo.basmala,
-                style: TextStyle(
-                  fontFamily: AppText.quranFont,
-                  fontSize: 28,
-                  height: 1.8,
-                  color: AppColors.gold,
-                ),
+          return Container(
+            margin: const EdgeInsets.symmetric(vertical: 6),
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            alignment: Alignment.center,
+            decoration: _paperCard(),
+            child: const Text(
+              Repo.basmala,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: AppText.quranFont,
+                fontSize: 28,
+                height: 1.8,
+                letterSpacing: 0,
+                color: AppColors.inkGold,
               ),
             ),
           );
@@ -50,6 +53,16 @@ class AyahCardsView extends StatelessWidget {
     );
   }
 }
+
+/// بطاقة بلون ورقة المصحف وإطارها، مع ظل خفيف يرفعها عن الخلفية الخضراء.
+BoxDecoration _paperCard() => BoxDecoration(
+      color: AppColors.paper,
+      borderRadius: BorderRadius.circular(8),
+      border: Border.all(color: AppColors.paperEdge, width: 2),
+      boxShadow: const [
+        BoxShadow(color: Color(0x55000000), blurRadius: 8, offset: Offset(0, 3)),
+      ],
+    );
 
 class _AyahCard extends StatelessWidget {
   const _AyahCard({required this.surah, required this.number, required this.text});
@@ -63,7 +76,7 @@ class _AyahCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 6),
       padding: const EdgeInsets.fromLTRB(8, 10, 12, 10),
-      decoration: AppDecor.glass(),
+      decoration: _paperCard(),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -71,7 +84,7 @@ class _AyahCard extends StatelessWidget {
             padding: const EdgeInsets.only(top: 6, left: 6),
             child: Text(
               '﴿${arDigits(number)}﴾',
-              style: const TextStyle(color: AppColors.gold, fontSize: 16),
+              style: const TextStyle(color: AppColors.inkGold, fontSize: 16),
             ),
           ),
           Expanded(
@@ -82,7 +95,8 @@ class _AyahCard extends StatelessWidget {
                 fontFamily: AppText.quranFont,
                 fontSize: 26,
                 height: 2.0,
-                color: AppColors.textLight,
+                letterSpacing: 0,
+                color: AppColors.ink,
               ),
             ),
           ),

@@ -46,10 +46,10 @@ class _AsmaScreenState extends State<AsmaScreen> {
                 child: TextField(
                   onChanged: (v) => setState(() => _q = v),
                   style: const TextStyle(color: AppColors.textLight, fontSize: 16),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     hintText: 'ابحث في الأسماء وشرحها',
-                    hintStyle: TextStyle(color: AppColors.textMuted),
-                    prefixIcon: Icon(Icons.search, color: AppColors.gold),
+                    hintStyle: const TextStyle(color: AppColors.textMuted),
+                    prefixIcon: AppIcons.searchPrefix(),
                   ),
                 ),
               ),

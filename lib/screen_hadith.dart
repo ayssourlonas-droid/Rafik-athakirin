@@ -47,10 +47,10 @@ class _HadithListScreenState extends State<HadithListScreen> {
                 child: TextField(
                   onChanged: (v) => setState(() => _q = v),
                   style: const TextStyle(color: AppColors.textLight, fontSize: 16),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     hintText: 'ابحث في عناوين الأحاديث ونصوصها',
-                    hintStyle: TextStyle(color: AppColors.textMuted),
-                    prefixIcon: Icon(Icons.search, color: AppColors.gold),
+                    hintStyle: const TextStyle(color: AppColors.textMuted),
+                    prefixIcon: AppIcons.searchPrefix(),
                   ),
                 ),
               ),
@@ -120,7 +120,8 @@ class _HadithScreenState extends State<HadithScreen> {
       actions: [
         IconButton(
           tooltip: 'نسخ',
-          icon: const Icon(Icons.copy, color: AppColors.gold),
+          iconSize: 36,
+          icon: AppIcons.copy(size: 34),
           onPressed: _copy,
         ),
       ],

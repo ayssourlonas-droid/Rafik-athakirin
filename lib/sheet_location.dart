@@ -76,10 +76,10 @@ void showCityPicker(
                     child: TextField(
                       onChanged: (v) => setSheet(() => query = v),
                       style: const TextStyle(color: AppColors.textLight, fontSize: 16),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         hintText: 'ابحث عن مدينة',
-                        hintStyle: TextStyle(color: AppColors.textMuted),
-                        prefixIcon: Icon(Icons.search, color: AppColors.gold),
+                        hintStyle: const TextStyle(color: AppColors.textMuted),
+                        prefixIcon: AppIcons.searchPrefix(),
                       ),
                     ),
                   ),

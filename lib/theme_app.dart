@@ -39,6 +39,24 @@ class AppText {
   static const String quranFont = 'UthmanicHafs';
 }
 
+/// أيقونات الواجهة (صور WebP في assets/images) لتُستعمل في مواضعها بدل أيقونات المواد.
+class AppIcons {
+  static Widget _img(String name, double size) => Image.asset(
+        'assets/images/$name.webp',
+        width: size,
+        height: size,
+        filterQuality: FilterQuality.medium,
+      );
+
+  static Widget copy({double size = 34}) => _img('ic_copy', size);
+  static Widget search({double size = 24}) => _img('ic_search', size);
+  static Widget location({double size = 24}) => _img('ic_location', size);
+
+  /// أيقونة البحث داخل حقل نص (prefixIcon) بحشوة تناسب ارتفاع الحقل.
+  static Widget searchPrefix() =>
+      Padding(padding: const EdgeInsets.all(10), child: search(size: 24));
+}
+
 class AppDecor {
   /// بطاقة بحواف مستمرة ناعمة (squircle) كأيقونات الواجهة: تدرّج تيل خفيف، وحد ذهبي رفيع، وظل عميق.
   static ShapeDecoration glass({

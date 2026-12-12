@@ -10,6 +10,7 @@ class Bookmarks extends ChangeNotifier {
 
   static const String _prefKey = 'quran_bookmarks';
   static const String _lastPageKey = 'quran_last_page';
+  static const String _lastModeKey = 'quran_last_mode';
   static const String red = 'red';
   static const String blue = 'blue';
 
@@ -17,11 +18,16 @@ class Bookmarks extends ChangeNotifier {
 
   /// آخر صفحة مصحف قُرئت (0 = لم تُقرأ صفحة بعد).
   int lastPage = 0;
+
+  /// آخر نوع عرض للقرآن: 0 بطاقات، 1 صفحة، 2 مصحف (الافتراضي: المصحف).
+  int lastMode = 2;
   SharedPreferences? _prefs;
 
   Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
     lastPage = _prefs!.getInt(_lastPageKey) ?? 0;
+    final m = _prefs!.getInt(_lastModeKey) ?? 2;
+    lastMode = (m >= 0 && m <= 2) ? m : 2;
     final raw = _prefs!.getString(_prefKey);
     if (raw == null) return;
     try {
@@ -36,6 +42,12 @@ class Bookmarks extends ChangeNotifier {
     if (page == lastPage) return;
     lastPage = page;
     _prefs?.setInt(_lastPageKey, page);
+  }
+
+  void setLastMode(int mode) {
+    if (mode < 0 || mode > 2 || mode == lastMode) return;
+    lastMode = mode;
+    _prefs?.setInt(_lastModeKey, mode);
   }
 
   /// "red" أو "blue" أو null (بلا علامة)

@@ -73,7 +73,7 @@ class _QuranListScreenState extends State<QuranListScreen> {
               decoration: InputDecoration(
                 hintText: 'ابحث عن سورة أو نص آية...',
                 hintStyle: const TextStyle(color: AppColors.textMuted),
-                prefixIcon: const Icon(Icons.search, color: AppColors.gold),
+                prefixIcon: AppIcons.searchPrefix(),
                 filled: true,
                 fillColor: AppColors.cardBg,
                 border: OutlineInputBorder(

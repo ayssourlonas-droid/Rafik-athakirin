@@ -91,7 +91,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('📍', style: TextStyle(fontSize: 46)),
+            AppIcons.location(size: 72),
             const SizedBox(height: 12),
             const Text(
               'حدّد موقعك لنحسب لك مواقيت الصلاة',
@@ -101,7 +101,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
             const SizedBox(height: 20),
             FilledButton.icon(
               onPressed: () => detectAndSaveLocation(context),
-              icon: const Icon(Icons.my_location),
+              icon: AppIcons.location(size: 26),
               label: const Text('تحديد موقعي تلقائيًا'),
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.gold,
@@ -155,7 +155,7 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
           decoration: AppDecor.glass(),
           child: Row(
             children: [
-              const Icon(Icons.place, color: AppColors.gold),
+              AppIcons.location(size: 30),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(

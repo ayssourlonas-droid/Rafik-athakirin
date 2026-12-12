@@ -204,7 +204,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
             const SizedBox(height: 8),
             FilledButton.icon(
               onPressed: () => detectAndSaveLocation(context),
-              icon: const Icon(Icons.my_location, size: 18),
+              icon: AppIcons.location(size: 24),
               label: const Text('تحديث موقعي (GPS)'),
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.gold,
