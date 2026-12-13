@@ -55,13 +55,13 @@ class _HomeHeaderState extends State<HomeHeader> {
       case _DayPhase.night:
         return const [Color(0xFF001B1A), Color(0xFF012A33)];
       case _DayPhase.dawn:
-        return const [Color(0xFF013537), Color(0xFFB36A4A)];
+        return const [Color(0xFF013537), Color(0xFF2A8C94)];
       case _DayPhase.day:
-        return const [Color(0xFF025152), Color(0xFF1B9A98)];
+        return const [Color(0xFF025152), Color(0xFF1FB8BC)];
       case _DayPhase.afternoon:
-        return const [Color(0xFF025152), Color(0xFFC9954A)];
+        return const [Color(0xFF025152), Color(0xFF0F8A7E)];
       case _DayPhase.dusk:
-        return const [Color(0xFF013537), Color(0xFF6A3A4C)];
+        return const [Color(0xFF013537), Color(0xFF0B3A63)];
     }
   }
 
@@ -284,7 +284,7 @@ class _SkyPainter extends CustomPainter {
         canvas.drawCircle(
           Offset(x, y),
           r,
-          Paint()..color = const Color(0xFFFAE6C0).withValues(alpha: (0.25 + next() * 0.5) * stars),
+          Paint()..color = const Color(0xFFE6FAF8).withValues(alpha: (0.25 + next() * 0.5) * stars),
         );
       }
     }
@@ -294,7 +294,7 @@ class _SkyPainter extends CustomPainter {
     final radius = math.min(size.width * 0.40, size.height * 0.34);
     final line = Paint()
       ..strokeWidth = 1
-      ..color = const Color(0x40FAE6C0);
+      ..color = const Color(0x40E6FAF8);
     canvas.drawLine(Offset(18, baseY), Offset(size.width - 18, baseY), line);
 
     // قوس منقّط لمسار الجرم
@@ -302,7 +302,7 @@ class _SkyPainter extends CustomPainter {
     final dash = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.4
-      ..color = const Color(0x55FAE6C0);
+      ..color = const Color(0x55E6FAF8);
     for (var i = 0; i < 28; i++) {
       canvas.drawArc(rect, math.pi + i * math.pi / 28, math.pi / 70, false, dash);
     }
@@ -315,7 +315,7 @@ class _SkyPainter extends CustomPainter {
       canvas.drawCircle(p, 26, Paint()..color = const Color(0x40FFD27A));
       canvas.drawCircle(p, 13, Paint()..color = const Color(0xFFFFC857));
     } else {
-      canvas.drawCircle(p, 24, Paint()..color = const Color(0x30FAE6C0));
+      canvas.drawCircle(p, 24, Paint()..color = const Color(0x30E6FAF8));
       _moon(canvas, p, 12);
     }
   }

@@ -287,6 +287,12 @@ class AppSettings extends ChangeNotifier {
     _commit();
   }
 
+  /// تغيير اسم المكان فقط (مثلًا بعد تحويل إحداثيات قديمة إلى اسم مدينة).
+  void setPlaceName(String name) {
+    placeName = name;
+    _commit();
+  }
+
   /// مواقيت يوم [day] (الساعة 12 ظهرًا بتاريخ المكان) مع المنطقة الزمنية وضبط الدقائق.
   DayTimes timesFor(DateTime day) => PrayerCalc.compute(
         date: day,

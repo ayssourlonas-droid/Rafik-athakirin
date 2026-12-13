@@ -552,44 +552,53 @@ class _TasbihScreenState extends State<TasbihScreen> with SingleTickerProviderSt
     );
   }
 
+  /// زر أيقونة صورة مدمج (خمسة أزرار في الشريط العلوي).
+  Widget _bar({required String tooltip, required Widget icon, required VoidCallback onPressed}) {
+    return IconButton(
+      tooltip: tooltip,
+      padding: const EdgeInsets.all(5),
+      constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+      icon: icon,
+      onPressed: onPressed,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return AppScaffold(
       title: 'المسبحة',
       actions: [
-        IconButton(
-          tooltip: 'أزرار الصوت والشاشة',
-          icon: Icon(Icons.volume_up_outlined,
-              color: _t.volumeKeys ? AppColors.gold : AppColors.textMuted),
+        _bar(
+          tooltip: 'إعدادات الصوت والشاشة',
+          icon: AppIcons.dimmed(AppIcons.sounds(size: 28), dim: !_t.volumeKeys),
           onPressed: () => showTasbihOptions(context, onChanged: () {
             _applyKeys();
             setState(() {});
           }),
         ),
-        IconButton(
+        _bar(
           tooltip: 'سجل الأيام',
-          icon: const Icon(Icons.history, color: AppColors.gold),
+          icon: AppIcons.log(size: 28),
           onPressed: () => showTasbihHistory(context),
         ),
-        IconButton(
+        _bar(
           tooltip: 'التذكيرات',
-          icon: const Icon(Icons.notifications_active_outlined, color: AppColors.gold),
+          icon: AppIcons.bell(size: 28),
           onPressed: _showReminders,
         ),
         ListenableBuilder(
           listenable: _t,
-          builder: (context, _) => IconButton(
+          builder: (context, _) => _bar(
             tooltip: _t.sound ? 'إيقاف الصوت' : 'تشغيل الصوت',
-            icon: Icon(_t.sound ? Icons.volume_up : Icons.volume_off,
-                color: _t.sound ? AppColors.gold : AppColors.textMuted),
+            icon: AppIcons.sound(on: _t.sound, size: 28),
             onPressed: _t.toggleSound,
           ),
         ),
         ListenableBuilder(
           listenable: _t,
-          builder: (context, _) => IconButton(
+          builder: (context, _) => _bar(
             tooltip: _t.vibrate ? 'إيقاف الاهتزاز' : 'تشغيل الاهتزاز',
-            icon: Icon(Icons.vibration, color: _t.vibrate ? AppColors.gold : AppColors.textMuted),
+            icon: AppIcons.dimmed(AppIcons.vibrate(size: 28), dim: !_t.vibrate),
             onPressed: _t.toggleVibrate,
           ),
         ),

@@ -14,7 +14,7 @@ import 'service_compass.dart';
 import 'service_timezone.dart';
 import 'theme_app.dart';
 
-const Color _kAligned = Color(0xFF4CAF50);
+const Color _kAligned = Color(0xFF7BE35B);
 
 class QiblaScreen extends StatefulWidget {
   const QiblaScreen({super.key});
@@ -29,6 +29,7 @@ class _QiblaScreenState extends State<QiblaScreen> with WidgetsBindingObserver {
   int _accuracy = 3;
   bool _aligned = false;
   bool _failed = false;
+  String _error = ''; // سبب فشل البوصلة (يُعرض لتشخيص الجهاز)
 
   SkySnapshot? _sky;
   SkyDay? _day;
@@ -91,6 +92,7 @@ class _QiblaScreenState extends State<QiblaScreen> with WidgetsBindingObserver {
           setState(() {
             _heading = null;
             _failed = true;
+            _error = e is PlatformException ? (e.message ?? e.code) : e.toString();
           });
         }
       },
@@ -253,7 +255,7 @@ class _QiblaScreenState extends State<QiblaScreen> with WidgetsBindingObserver {
                     'القوس البرتقالي على الحافة مسار الشمس اليوم، والنقطتان شروقها وغروبها. '
                     'البوصلة مصحَّحة إلى الشمال الحقيقي، ومع ذلك تحقق من محراب مسجد قريب إن أمكن.'
                 : (_failed
-                    ? 'تعذّر تشغيل البوصلة في هذا الجهاز. وجّه أعلى هاتفك نحو الشمال (بوصلة الهاتف أو الخرائط) فيشير السهم إلى القبلة.'
+                    ? 'تعذّر تشغيل البوصلة في هذا الجهاز (${_error.isEmpty ? 'سبب غير معروف' : _error}). وجّه أعلى هاتفك نحو الشمال (بوصلة الهاتف أو الخرائط) فيشير السهم إلى القبلة.'
                     : 'جارٍ تشغيل البوصلة... وإن لم تعمل فوجّه أعلى هاتفك نحو الشمال فيشير السهم إلى القبلة.'),
             textAlign: TextAlign.center,
             style: const TextStyle(color: AppColors.textMuted, fontSize: 12, height: 1.6),

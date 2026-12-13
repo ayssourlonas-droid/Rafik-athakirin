@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:geolocator/geolocator.dart';
 
+import 'data_places.dart';
 import 'data_settings.dart';
 import 'service_notifications.dart';
 
@@ -52,8 +53,19 @@ class LocationService {
 
   static DateTime? _lastAuto;
 
-  static String placeName(double la, double lo) =>
-      'موقعك الحالي (${la.toStringAsFixed(2)}، ${lo.toStringAsFixed(2)})';
+  /// اسم المكان: أقرب مدينة بالعربية من قائمة مضمّنة (دون إنترنت)، وإلا «موقعك الحالي».
+  static Future<String> placeName(double la, double lo) async {
+    await Places.ensureLoaded();
+    return Places.describe(la, lo) ?? 'موقعك الحالي';
+  }
+
+  /// تسميات قديمة كانت تحمل أرقام الإحداثيات: نحوّلها إلى اسم المكان مرة واحدة.
+  static Future<void> _upgradeOldLabel() async {
+    final s = AppSettings.i;
+    if (!s.hasLocation || !s.placeName.startsWith('موقعك الحالي')) return;
+    final n = await placeName(s.lat!, s.lng!);
+    if (n != s.placeName && !n.startsWith('موقعك الحالي')) s.setPlaceName(n);
+  }
 
   static double _km(double la1, double lo1, double la2, double lo2) {
     const r = 6371.0;
@@ -70,6 +82,7 @@ class LocationService {
   static Future<void> autoRefresh() async {
     final s = AppSettings.i;
     if (s.manualPrimary) return;
+    await _upgradeOldLabel();
     final now = DateTime.now();
     if (_lastAuto != null && now.difference(_lastAuto!) < const Duration(minutes: 10)) return;
     _lastAuto = now;
@@ -79,7 +92,7 @@ class LocationService {
     if (!r.isOk) return;
     final first = !s.hasLocation;
     if (!first && _km(s.lat!, s.lng!, r.lat!, r.lng!) < 15) return;
-    s.setLocation(r.lat!, r.lng!, placeName(r.lat!, r.lng!));
+    s.setLocation(r.lat!, r.lng!, await placeName(r.lat!, r.lng!));
     if (first) await NotificationService.i.requestPermissionsOnce();
   }
 }

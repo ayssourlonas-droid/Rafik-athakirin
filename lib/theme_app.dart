@@ -1,23 +1,27 @@
 // الهوية البصرية المركزية — كل الألوان والأنماط من مكان واحد (منقولة من app_theme.gd).
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 
 class AppColors {
-  // اللوحة مستخلصة من صور الواجهة: تيل عميق، وذهب دافئ، وكريمي
+  // اللوحة مستخلصة من أيقونات الواجهة (قِيست ألوانها): تيل عميق في الخلفية، وسيان متوهج على الحواف.
   static const Color bgDeep = Color(0xFF001B1A);
   static const Color bgMid = Color(0xFF012223);
   static const Color bgLight = Color(0xFF013537);
   static const Color tealRim = Color(0xFF025152); // حافة التيل في الأيقونات
   static const Color tealGlow = Color(0xFF1B9A98); // توهج التيل
 
-  static const Color gold = Color(0xFFD9AE5C);
-  static const Color goldSoft = Color(0xFFF2D08A);
-  static const Color goldGlow = Color(0x59D9AE5C);
-  static const Color sand = Color(0xFFD7C49B);
+  // اللون المميِّز (العناوين والأيقونات والحدود النشطة): سيان حواف الأيقونات.
+  // بقيت أسماء gold/goldSoft/goldGlow حتى لا يتغيّر باقي الكود، لكن قيمها الآن تيل/سيان.
+  static const Color gold = Color(0xFF2BD9DC);
+  static const Color goldSoft = Color(0xFF9FF0EA);
+  static const Color goldGlow = Color(0x592BD9DC);
+  static const Color sand = Color(0xFF8CC7C4); // نص ثانوي على البطاقات
 
   static const Color cardBg = Color(0x99013537);
-  static const Color cardBorder = Color(0x59D9AE5C);
+  static const Color cardBorder = Color(0x6615AFB3);
 
-  static const Color textLight = Color(0xFFFAE6C0);
+  static const Color textLight = Color(0xFFE6FAF8);
   static const Color textMuted = Color(0xB39FB8B4);
 
   // ورقة المصحف
@@ -47,6 +51,18 @@ class AppIcons {
         height: size,
         filterQuality: FilterQuality.medium,
       );
+
+  static Widget settings({double size = 32}) => _img('a1a', size);
+  static Widget bell({double size = 30}) => _img('ic_bell', size);
+  static Widget log({double size = 30}) => _img('ic_log', size);
+  static Widget sounds({double size = 30}) => _img('ic_sounds', size);
+  static Widget vibrate({double size = 30}) => _img('ic_vibrate', size);
+  static Widget sound({required bool on, double size = 30}) =>
+      _img(on ? 'ic_sound_on' : 'ic_sound_off', size);
+
+  /// يُخفِت أيقونة حالتها «معطّلة» دون تغيير شكلها.
+  static Widget dimmed(Widget child, {required bool dim}) =>
+      dim ? Opacity(opacity: 0.45, child: child) : child;
 
   static Widget copy({double size = 34}) => _img('ic_copy', size);
   static Widget search({double size = 24}) => _img('ic_search', size);
@@ -83,41 +99,103 @@ class AppDecor {
   }
 }
 
-/// زخرفة نجمية هندسية خافتة جدًا (مربعان متداخلان بزاوية ٤٥°) تُرسم مرة واحدة بالكود.
+/// زخرفة نجمية هندسية (مربعان متداخلان بزاوية ٤٥° = نجمة ثمانية) تُرسم مرة واحدة بالكود.
+/// خطوطها بلون سيان الأيقونات وتتلاشى بالبعد عن بؤرة ضوء أعلى الشاشة (عمق وتركيز)،
+/// وفي مراكز النجوم نقاط صغيرة، وفي بعضها بريق رباعي يوحي بلمعان النجوم.
 class _StarPatternPainter extends CustomPainter {
   const _StarPatternPainter();
+
+  static const Color _line = Color(0xFF3FD9D9);
+  static const Color _spark = Color(0xFFBFFFFB);
 
   @override
   void paint(Canvas canvas, Size size) {
     const cell = 92.0;
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1
-      ..color = const Color(0x16D9AE5C);
+    const a = cell * 0.27; // نصف ضلع المربع
+    const d = a * 1.4142; // نصف قطر الماسة
+    final focus = Offset(size.width * 0.5, size.height * 0.16);
+    final reach = size.longestSide * 0.85;
+
     final cols = (size.width / cell).ceil() + 1;
     final rows = (size.height / (cell * 0.5)).ceil() + 1;
-    const a = cell * 0.27; // نصف ضلع المربع
+
+    final squares = Path();
+    final diamonds = Path();
+    final sparks = Path();
+    final centers = <Offset>[];
+    final sparkAt = <Offset>[];
     for (var r = 0; r < rows; r++) {
       for (var c = 0; c < cols; c++) {
         final cx = c * cell + (r.isOdd ? cell / 2 : 0);
         final cy = r * cell * 0.5;
-        final sq = Path()
-          ..moveTo(cx - a, cy - a)
-          ..lineTo(cx + a, cy - a)
-          ..lineTo(cx + a, cy + a)
-          ..lineTo(cx - a, cy + a)
-          ..close();
-        canvas.drawPath(sq, paint);
-        final d = a * 1.4142;
-        final dm = Path()
+        squares.addRect(Rect.fromLTRB(cx - a, cy - a, cx + a, cy + a));
+        diamonds
           ..moveTo(cx, cy - d)
           ..lineTo(cx + d, cy)
           ..lineTo(cx, cy + d)
           ..lineTo(cx - d, cy)
           ..close();
-        canvas.drawPath(dm, paint);
+        centers.add(Offset(cx, cy));
+        if (((r * 73856093) ^ (c * 19349663)) % 11 == 0) {
+          sparkAt.add(Offset(cx, cy));
+          const s = 6.5;
+          sparks
+            ..moveTo(cx, cy - s)
+            ..quadraticBezierTo(cx, cy, cx + s, cy)
+            ..quadraticBezierTo(cx, cy, cx, cy + s)
+            ..quadraticBezierTo(cx, cy, cx - s, cy)
+            ..quadraticBezierTo(cx, cy, cx, cy - s)
+            ..close();
+        }
       }
     }
+
+    // الخطوط: أوضح قرب البؤرة وتخفت نحو الأطراف
+    final fade = ui.Gradient.radial(
+      focus,
+      reach,
+      [
+        _line.withValues(alpha: 0.17),
+        _line.withValues(alpha: 0.08),
+        _line.withValues(alpha: 0.035),
+      ],
+      const [0.0, 0.5, 1.0],
+    );
+    canvas.drawPath(
+      squares,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..strokeJoin = StrokeJoin.round
+        ..shader = fade,
+    );
+    // الماسة أسمك قليلًا فيبرز شكل النجمة الثمانية
+    canvas.drawPath(
+      diamonds,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.25
+        ..strokeJoin = StrokeJoin.round
+        ..shader = fade,
+    );
+
+    double nearness(Offset p) => 1.0 - ((p - focus).distance / reach).clamp(0.0, 1.0).toDouble();
+
+    // نقاط مراكز النجوم
+    final dot = Paint();
+    for (final p in centers) {
+      dot.color = _line.withValues(alpha: 0.05 + 0.22 * nearness(p));
+      canvas.drawCircle(p, 1.4, dot);
+    }
+
+    // لمعان بعض النجوم: هالة ناعمة + نجمة رباعية
+    final halo = Paint();
+    for (final p in sparkAt) {
+      final k = nearness(p);
+      halo.color = _line.withValues(alpha: 0.03 + 0.07 * k);
+      canvas.drawCircle(p, 11, halo);
+    }
+    canvas.drawPath(sparks, Paint()..color = _spark.withValues(alpha: 0.30));
   }
 
   @override
@@ -142,6 +220,18 @@ class AppBackground extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
+          // توهج سيان خافت من الأعلى، كتوهج حواف الأيقونات
+          const IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: Alignment(0, -1.1),
+                  radius: 0.95,
+                  colors: [Color(0x3315AFB3), Color(0x0015AFB3)],
+                ),
+              ),
+            ),
+          ),
           const IgnorePointer(
             child: RepaintBoundary(child: CustomPaint(painter: _StarPatternPainter())),
           ),
@@ -158,17 +248,21 @@ class AppScaffold extends StatelessWidget {
     required this.title,
     required this.body,
     this.actions,
+    this.leading,
   });
 
   final String title;
   final Widget body;
   final List<Widget>? actions;
 
+  /// عنصر بداية الشريط العلوي (يمين الشاشة في العربية)؛ إن غاب بقي السلوك الافتراضي.
+  final Widget? leading;
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bgDeep,
-      appBar: AppBar(title: Text(title), actions: actions),
+      appBar: AppBar(title: Text(title), leading: leading, actions: actions),
       body: AppBackground(child: SafeArea(top: false, child: body)),
     );
   }

@@ -1,18 +1,28 @@
-// إعدادات المواقيت والأذان: الموقع، طريقة الحساب، صوت الأذان ووضعه لكل صلاة، العدّاد، الصلاحيات.
+// الإعدادات بحسب القسم (أيقونة الإعدادات في كل قسم تفتح إعداداته وحدها):
+//  • عامة (الرئيسية): شكل الأرقام وأسماء الأشهر والتقويم الهجري.
+//  • الصلاة (شاشة المواقيت): الموقع، طريقة الحساب، صوت الأذان ووضعه لكل صلاة، الصلاحيات.
+//  • القرآن: الورد اليومي وتذكيره.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'data_format.dart';
 import 'data_hijri.dart';
 import 'data_repo.dart';
 import 'data_settings.dart';
+import 'data_wird.dart';
 import 'prayer_calc.dart';
 import 'service_lockscreen.dart';
 import 'service_notifications.dart';
 import 'sheet_location.dart';
 import 'theme_app.dart';
 
+/// أي إعدادات تُعرض: كل قسم يفتح إعداداته وحدها.
+enum SettingsScope { general, prayer, quran }
+
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, this.scope = SettingsScope.prayer});
+
+  final SettingsScope scope;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -30,6 +40,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   void initState() {
     super.initState();
     AppSettings.i.addListener(_onChanged);
+    Wird.i.addListener(_onChanged);
     WidgetsBinding.instance.addObserver(this);
     _preview.setMethodCallHandler((call) async {
       if (call.method == 'completed' && mounted) setState(() => _playing = null);
@@ -40,6 +51,7 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   @override
   void dispose() {
     AppSettings.i.removeListener(_onChanged);
+    Wird.i.removeListener(_onChanged);
     WidgetsBinding.instance.removeObserver(this);
     _preview.setMethodCallHandler(null);
     _preview.invokeMethod<void>('stop').catchError((_) {});
@@ -184,10 +196,15 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
   Widget build(BuildContext context) {
     final s = AppSettings.i;
     return AppScaffold(
-      title: 'إعدادات الصلاة والأذان',
+      title: switch (widget.scope) {
+        SettingsScope.general => 'الإعدادات العامة',
+        SettingsScope.prayer => 'إعدادات الصلاة والأذان',
+        SettingsScope.quran => 'إعدادات القرآن',
+      },
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (widget.scope == SettingsScope.prayer) ...[
           _section('موقعك (تلقائي بالـ GPS)', [
             Text(
               s.hasLocation ? (s.placeName.isEmpty ? 'موقع محفوظ' : s.placeName) : 'لم يُحدَّد بعد',
@@ -300,6 +317,8 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
               style: TextStyle(color: AppColors.textMuted, fontSize: 12),
             ),
           ]),
+          ],
+          if (widget.scope == SettingsScope.general) ...[
           _section('شكل الأرقام', [
             Wrap(
               spacing: 8,
@@ -356,6 +375,8 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
               style: TextStyle(color: AppColors.textMuted, fontSize: 12),
             ),
           ]),
+          ],
+          if (widget.scope == SettingsScope.prayer) ...[
           _section('صوت الأذان', [
             for (final v in kAdhanVoices) _voiceTile(v),
           ]),
@@ -482,9 +503,107 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
               style: TextStyle(color: AppColors.textMuted, fontSize: 12),
             ),
           ]),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(4, 4, 4, 16),
+            child: Text(
+              'أسماء المدن مضمّنة في التطبيق (تعمل دون إنترنت ولا يُرسَل موقعك إلى أي جهة). '
+              'المصدر: GeoNames — geonames.org (ترخيص CC BY 4.0).',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.textMuted, fontSize: 11, height: 1.6),
+            ),
+          ),
+          ],
+          if (widget.scope == SettingsScope.quran) ..._quranSections(),
         ],
       ),
     );
+  }
+
+  String _fmtTime(int minutes) {
+    final h24 = minutes ~/ 60;
+    final m = minutes % 60;
+    final h = h24 % 12 == 0 ? 12 : h24 % 12;
+    return '${arDigits(h)}:${twoDigits(m)} ${h24 < 12 ? 'ص' : 'م'}';
+  }
+
+  /// إعدادات القرآن وحده: عدد صفحات الورد اليومي وتذكيره.
+  List<Widget> _quranSections() {
+    final w = Wird.i;
+    final s = AppSettings.i;
+    return [
+      _section('الورد اليومي', [
+        Row(
+          children: [
+            const Text('عدد الصفحات يوميًا',
+                style: TextStyle(color: AppColors.textLight, fontSize: 16)),
+            const Spacer(),
+            IconButton(
+              onPressed: () => w.setGoal(w.goal - 1),
+              icon: const Icon(Icons.remove_circle_outline, color: AppColors.gold),
+            ),
+            SizedBox(
+              width: 64,
+              child: Text('${arDigits(w.goal)} ص',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppColors.textLight, fontSize: 16)),
+            ),
+            IconButton(
+              onPressed: () => w.setGoal(w.goal + 1),
+              icon: const Icon(Icons.add_circle_outline, color: AppColors.gold),
+            ),
+          ],
+        ),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final n in const [1, 2, 5, 10, 20])
+              ChoiceChip(
+                label: Text(n == 20 ? 'جزء (${arDigits(n)})' : arDigits(n)),
+                selected: w.goal == n,
+                showCheckmark: false,
+                backgroundColor: Colors.transparent,
+                selectedColor: AppColors.gold,
+                labelStyle: TextStyle(color: w.goal == n ? AppColors.bgDeep : AppColors.textLight),
+                side: const BorderSide(color: AppColors.cardBorder),
+                onSelected: (_) => w.setGoal(n),
+              ),
+          ],
+        ),
+      ]),
+      _section('تذكير الورد', [
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          activeColor: AppColors.gold,
+          title: const Text('تذكير يومي بالورد', style: TextStyle(color: AppColors.textLight)),
+          subtitle: Text(
+            'الساعة ${_fmtTime(s.wirdReminderMinutes)} — يحتاج إذن الإشعارات وتحديد موقعك',
+            style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+          ),
+          value: s.wirdReminder,
+          onChanged: s.setWirdReminder,
+        ),
+        if (s.wirdReminder)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: OutlinedButton.icon(
+              onPressed: () async {
+                final t = await showTimePicker(
+                  context: context,
+                  initialTime: TimeOfDay(
+                      hour: s.wirdReminderMinutes ~/ 60, minute: s.wirdReminderMinutes % 60),
+                );
+                if (t != null) s.setWirdReminderTime(t.hour * 60 + t.minute);
+              },
+              icon: const Icon(Icons.schedule, size: 18),
+              label: const Text('تغيير الوقت'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.gold,
+                side: const BorderSide(color: AppColors.cardBorder),
+              ),
+            ),
+          ),
+      ]),
+    ];
   }
 
   Widget _status(String label, bool ok) {

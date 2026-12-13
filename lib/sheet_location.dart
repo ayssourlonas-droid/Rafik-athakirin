@@ -20,7 +20,7 @@ Future<void> detectAndSaveLocation(BuildContext context) async {
   if (r.isOk) {
     final la = r.lat!;
     final lo = r.lng!;
-    AppSettings.i.setLocation(la, lo, LocationService.placeName(la, lo));
+    AppSettings.i.setLocation(la, lo, await LocationService.placeName(la, lo));
     messenger.showSnackBar(const SnackBar(content: Text('تم تحديد الموقع ✓')));
     await askPermsOnce();
   } else {

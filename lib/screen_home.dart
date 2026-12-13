@@ -1,14 +1,14 @@
-// الشاشة الرئيسية: شبكة الأقسام (القرآن فعّال، والباقي قادم تباعًا).
+// الشاشة الرئيسية: شبكة أقسام قليلة وواضحة. المواقيت تُفتح من بطاقة الصلاة القادمة في الأعلى،
+// والقرآن يضم الورد، والأذكار تضم المسبحة، والأحاديث تضم السيرة. إعدادات كل قسم داخله.
 import 'package:flutter/material.dart';
 
 import 'screen_asma.dart';
+import 'screen_dhikr.dart';
 import 'screen_hadith.dart';
 import 'screen_prayer_times.dart';
 import 'screen_qibla.dart';
 import 'screen_quran_book.dart';
 import 'screen_settings.dart';
-import 'screen_tasbih.dart';
-import 'screen_wird.dart';
 import 'view_exact_alarm_notice.dart';
 import 'view_home_header.dart';
 import 'theme_app.dart';
@@ -16,33 +16,24 @@ import 'theme_app.dart';
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
-  // صور الواجهة في assets/images بصيغة WebP: a1a الإعدادات، a1b القبلة، a1c المسبحة، a1d القرآن
+  // صور الواجهة في assets/images بصيغة WebP: a1a الإعدادات (يمين الشريط العلوي)،
+  // a1b القبلة (يساره)، a1c المسبحة، a1d القرآن
   static const List<_Tile> _tiles = [
     _Tile('📖', 'القرآن الكريم', true, asset: 'assets/images/a1d.webp'),
     _Tile('📜', 'الأحاديث والسيرة', true, asset: 'assets/images/ic_hadith.webp'),
-    _Tile('🤲', 'الوضوء والصلاة', false, icon: Icons.water_drop),
-    _Tile('💚', 'الأذكار', false, icon: Icons.favorite),
-    _Tile('📿', 'المسبحة', true, asset: 'assets/images/a1c.webp'),
-    _Tile('🕌', 'أوقات الصلاة', true, icon: Icons.mosque),
-    _Tile('🧭', 'اتجاه القبلة', true, asset: 'assets/images/a1b.webp'),
-    _Tile('📗', 'ورد القرآن', true, icon: Icons.bookmark_added),
+    _Tile('📿', 'الأذكار والمسبحة', true, asset: 'assets/images/a1c.webp'),
     _Tile('✨', 'الأسماء الحسنى', true, icon: Icons.auto_awesome),
+    _Tile('🤲', 'الوضوء والصلاة', false, icon: Icons.water_drop),
   ];
 
   void _open(BuildContext context, _Tile t) {
     if (t.enabled) {
       final Widget screen;
       switch (t.label) {
-        case 'أوقات الصلاة':
-          screen = const PrayerTimesScreen();
-        case 'المسبحة':
-          screen = const TasbihScreen();
         case 'الأحاديث والسيرة':
           screen = const HadithListScreen();
-        case 'اتجاه القبلة':
-          screen = const QiblaScreen();
-        case 'ورد القرآن':
-          screen = const WirdScreen();
+        case 'الأذكار والمسبحة':
+          screen = const DhikrHubScreen();
         case 'الأسماء الحسنى':
           screen = const AsmaScreen();
         default:
@@ -60,14 +51,25 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppScaffold(
       title: 'رفيق الذاكرين',
+      // القبلة في مكان الإعدادات السابق، والإعدادات (العامة) في الجهة المقابلة
+      leading: IconButton(
+        tooltip: 'الإعدادات العامة',
+        iconSize: 38,
+        padding: const EdgeInsets.all(6),
+        icon: Image.asset('assets/images/a1a.webp', width: 34, height: 34),
+        onPressed: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+              builder: (_) => const SettingsScreen(scope: SettingsScope.general)),
+        ),
+      ),
       actions: [
         IconButton(
-          tooltip: 'الإعدادات',
+          tooltip: 'اتجاه القبلة',
           iconSize: 38,
           padding: const EdgeInsets.all(6),
-          icon: Image.asset('assets/images/a1a.webp', width: 34, height: 34),
+          icon: Image.asset('assets/images/a1b.webp', width: 34, height: 34),
           onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+            MaterialPageRoute<void>(builder: (_) => const QiblaScreen()),
           ),
         ),
       ],

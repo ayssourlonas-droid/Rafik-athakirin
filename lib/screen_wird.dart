@@ -1,24 +1,15 @@
-// ورد القرآن: هدف يومي بالصفحات، وتقدّم الختمة، وسلسلة الأيام، وتذكير يومي.
+// ورد القرآن: تقدّم اليوم والختمة وسلسلة الأيام. الهدف اليومي وتذكيره في إعدادات القرآن (أيقونة ⚙).
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'data_format.dart';
 import 'data_repo.dart';
-import 'data_settings.dart';
 import 'data_wird.dart';
-import 'screen_quran_book.dart';
+import 'screen_settings.dart';
 import 'theme_app.dart';
 
 class WirdScreen extends StatelessWidget {
   const WirdScreen({super.key});
-
-  String _fmtTime(int minutes) {
-    final h24 = minutes ~/ 60;
-    final m = minutes % 60;
-    final h = h24 % 12 == 0 ? 12 : h24 % 12;
-    return '${arDigits(h)}:${twoDigits(m)} ${h24 < 12 ? 'ص' : 'م'}';
-  }
 
   Future<void> _confirmNewKhatma(BuildContext context) async {
     final ok = await showDialog<bool>(
@@ -61,8 +52,20 @@ class WirdScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppScaffold(
       title: 'ورد القرآن',
+      actions: [
+        IconButton(
+          tooltip: 'إعدادات القرآن',
+          iconSize: 36,
+          padding: const EdgeInsets.all(6),
+          icon: AppIcons.settings(size: 32),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+                builder: (_) => const SettingsScreen(scope: SettingsScope.quran)),
+          ),
+        ),
+      ],
       body: ListenableBuilder(
-        listenable: Listenable.merge([Wird.i, AppSettings.i]),
+        listenable: Wird.i,
         builder: (context, _) => _content(context),
       ),
     );
@@ -70,7 +73,6 @@ class WirdScreen extends StatelessWidget {
 
   Widget _content(BuildContext context) {
     final w = Wird.i;
-    final s = AppSettings.i;
     final today = w.todayCount;
     final days = w.daysToFinish;
     final pct = (w.khatmaProgress * 100).floor();
@@ -119,54 +121,6 @@ class WirdScreen extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Container(
-          padding: const EdgeInsets.all(12),
-          decoration: AppDecor.glass(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Text('وردك اليومي',
-                      style: TextStyle(color: AppColors.textLight, fontSize: 16)),
-                  const Spacer(),
-                  IconButton(
-                    onPressed: () => w.setGoal(w.goal - 1),
-                    icon: const Icon(Icons.remove_circle_outline, color: AppColors.gold),
-                  ),
-                  SizedBox(
-                    width: 64,
-                    child: Text('${arDigits(w.goal)} ص',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: AppColors.textLight, fontSize: 16)),
-                  ),
-                  IconButton(
-                    onPressed: () => w.setGoal(w.goal + 1),
-                    icon: const Icon(Icons.add_circle_outline, color: AppColors.gold),
-                  ),
-                ],
-              ),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final n in const [1, 2, 5, 10, 20])
-                    ChoiceChip(
-                      label: Text(n == 20 ? 'جزء (${arDigits(n)})' : arDigits(n)),
-                      selected: w.goal == n,
-                      showCheckmark: false,
-                      backgroundColor: Colors.transparent,
-                      selectedColor: AppColors.gold,
-                      labelStyle: TextStyle(
-                          color: w.goal == n ? AppColors.bgDeep : AppColors.textLight),
-                      side: const BorderSide(color: AppColors.cardBorder),
-                      onSelected: (_) => w.setGoal(n),
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        Container(
           padding: const EdgeInsets.all(14),
           decoration: AppDecor.glass(),
           child: Column(
@@ -208,8 +162,7 @@ class WirdScreen extends StatelessWidget {
         SizedBox(
           height: 52,
           child: FilledButton.icon(
-            onPressed: () => Navigator.of(context)
-                .push(MaterialPageRoute<void>(builder: (_) => const QuranBookScreen())),
+            onPressed: () => Navigator.of(context).pop(),
             icon: const Icon(Icons.menu_book),
             label: const Text('تابع القراءة', style: TextStyle(fontSize: 18)),
             style: FilledButton.styleFrom(
@@ -227,38 +180,6 @@ class WirdScreen extends StatelessWidget {
           ),
           child: const Text('بدء ختمة جديدة'),
         ),
-        const SizedBox(height: 8),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          activeColor: AppColors.gold,
-          title: const Text('تذكير يومي بالورد', style: TextStyle(color: AppColors.textLight)),
-          subtitle: Text(
-            'الساعة ${_fmtTime(s.wirdReminderMinutes)} — يحتاج إذن الإشعارات وتحديد موقعك',
-            style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
-          ),
-          value: s.wirdReminder,
-          onChanged: s.setWirdReminder,
-        ),
-        if (s.wirdReminder)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: OutlinedButton.icon(
-              onPressed: () async {
-                final t = await showTimePicker(
-                  context: context,
-                  initialTime: TimeOfDay(
-                      hour: s.wirdReminderMinutes ~/ 60, minute: s.wirdReminderMinutes % 60),
-                );
-                if (t != null) s.setWirdReminderTime(t.hour * 60 + t.minute);
-              },
-              icon: const Icon(Icons.schedule, size: 18),
-              label: const Text('تغيير الوقت'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.gold,
-                side: const BorderSide(color: AppColors.cardBorder),
-              ),
-            ),
-          ),
         const SizedBox(height: 10),
         Text(
           'تُحتسب الصفحة مقروءة إذا بقيتَ عليها ${arDigits(Wird.dwellSeconds)} ثوانٍ في المصحف، فلا يُعدّ التقليب السريع. '

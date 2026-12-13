@@ -1,6 +1,6 @@
 // «كتاب القرآن»: يفتح مباشرة على آخر نوع عرض استخدمتَه (بطاقات / صفحة / مصحف)، وعلى آخر صفحة
 // قرأتَ فيها من المصحف، بصفحة تملأ الشاشة.
-// لمسة على الصفحة تُظهر الأشرطة أو تُخفيها: في الأعلى الرجوع وأيقونة الأنواع وأيقونة الفهرس،
+// لمسة على الصفحة تُظهر الأشرطة أو تُخفيها: في الأعلى الرجوع والورد والإعدادات (إعدادات القرآن وحده) والأنواع والفهرس،
 // وأيقونة الأنواع تفتح شريطًا بالأنواع الثلاثة، وفي أسفل المصحف رقم الصفحة والأسهم.
 import 'package:flutter/material.dart';
 
@@ -8,6 +8,8 @@ import 'data_bookmarks.dart';
 import 'data_repo.dart';
 import 'data_wird.dart';
 import 'screen_quran_list.dart';
+import 'screen_settings.dart';
+import 'screen_wird.dart';
 import 'theme_app.dart';
 import 'view_mushaf_pages.dart';
 import 'view_quran_cards.dart';
@@ -76,6 +78,11 @@ class _QuranBookScreenState extends State<QuranBookScreen> {
       _typesOpen = false;
       _chrome = false;
     });
+  }
+
+  void _push(Widget screen) {
+    _hideChrome();
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
   }
 
   Future<void> _openIndex() async {
@@ -159,6 +166,16 @@ class _QuranBookScreenState extends State<QuranBookScreen> {
     );
   }
 
+  Widget _barIcon(String tooltip, Widget icon, VoidCallback onPressed) {
+    return IconButton(
+      tooltip: tooltip,
+      padding: const EdgeInsets.all(5),
+      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+      icon: icon,
+      onPressed: onPressed,
+    );
+  }
+
   Widget _topBar() {
     return Positioned(
       top: 0,
@@ -197,27 +214,23 @@ class _QuranBookScreenState extends State<QuranBookScreen> {
                       children: [
                         const BackButton(color: AppColors.gold),
                         const Spacer(),
-                        IconButton(
-                          tooltip: 'أنواع العرض',
-                          iconSize: 40,
-                          onPressed: () => setState(() => _typesOpen = !_typesOpen),
-                          icon: Image.asset(
-                            'assets/images/ic_types.webp',
-                            width: 40,
-                            height: 40,
-                            filterQuality: FilterQuality.medium,
-                          ),
+                        _barIcon('ورد القرآن', AppIcons.log(size: 34), () => _push(const WirdScreen())),
+                        _barIcon(
+                          'إعدادات القرآن',
+                          AppIcons.settings(size: 34),
+                          () => _push(const SettingsScreen(scope: SettingsScope.quran)),
                         ),
-                        IconButton(
-                          tooltip: 'الفهرس والبحث',
-                          iconSize: 40,
-                          onPressed: _openIndex,
-                          icon: Image.asset(
-                            'assets/images/ic_index.webp',
-                            width: 40,
-                            height: 40,
-                            filterQuality: FilterQuality.medium,
-                          ),
+                        _barIcon(
+                          'أنواع العرض',
+                          Image.asset('assets/images/ic_types.webp',
+                              width: 34, height: 34, filterQuality: FilterQuality.medium),
+                          () => setState(() => _typesOpen = !_typesOpen),
+                        ),
+                        _barIcon(
+                          'الفهرس والبحث',
+                          Image.asset('assets/images/ic_index.webp',
+                              width: 34, height: 34, filterQuality: FilterQuality.medium),
+                          _openIndex,
                         ),
                       ],
                     ),

@@ -73,10 +73,13 @@ class _PrayerTimesScreenState extends State<PrayerTimesScreen> {
       title: 'أوقات الصلاة',
       actions: [
         IconButton(
-          tooltip: 'الإعدادات',
-          icon: const Icon(Icons.settings, color: AppColors.gold),
+          tooltip: 'إعدادات الصلاة والأذان',
+          iconSize: 36,
+          padding: const EdgeInsets.all(6),
+          icon: AppIcons.settings(size: 32),
           onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+            MaterialPageRoute<void>(
+                builder: (_) => const SettingsScreen(scope: SettingsScope.prayer)),
           ),
         ),
       ],
