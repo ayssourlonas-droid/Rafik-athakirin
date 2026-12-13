@@ -256,18 +256,41 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    // بوصلة القبلة: اتجاه أعلى الهاتف من الشمال الحقيقي (مع تصحيح الانحراف المغناطيسي للموقع)
+    // بوصلة القبلة: اتجاه أعلى الهاتف من الشمال الحقيقي (مع تصحيح الانحراف المغناطيسي للموقع).
+    // المصدر الأفضل حسّاس متجه الدوران؛ وإن غاب (هواتف بلا جيروسكوب) نجرّب متجه الدوران المغناطيسي،
+    // وإن غاب أيضًا نحسب الاتجاه من مقياس التسارع والمجال المغناطيسي مباشرة كما تفعل تطبيقات البوصلة.
     private var compassListener: SensorEventListener? = null
     private var compassAccuracy = 3
+
+    // يحوّل مصفوفة الدوران إلى اتجاه بالدرجات مع مراعاة دوران الشاشة. وإن كان الهاتف قائمًا
+    // (أعلاه نحو السماء) نستعمل اتجاه الكاميرا الخلفية بدل أعلى الهاتف، فلا يضطرب الاتجاه.
+    private fun azimuthOf(rm: FloatArray, adj: FloatArray): Double {
+        var ax = SensorManager.AXIS_X
+        var ay = SensorManager.AXIS_Y
+        val rotation = windowManager.defaultDisplay.rotation
+        if (rotation == Surface.ROTATION_90) {
+            ax = SensorManager.AXIS_Y
+            ay = SensorManager.AXIS_MINUS_X
+        } else if (rotation == Surface.ROTATION_180) {
+            ax = SensorManager.AXIS_MINUS_X
+            ay = SensorManager.AXIS_MINUS_Y
+        } else if (rotation == Surface.ROTATION_270) {
+            ax = SensorManager.AXIS_MINUS_Y
+            ay = SensorManager.AXIS_X
+        }
+        SensorManager.remapCoordinateSystem(rm, ax, ay, adj)
+        val hy = Math.hypot(adj[1].toDouble(), adj[4].toDouble())
+        val hz = Math.hypot(adj[2].toDouble(), adj[5].toDouble())
+        return if (hy >= hz) {
+            Math.toDegrees(Math.atan2(adj[1].toDouble(), adj[4].toDouble()))
+        } else {
+            Math.toDegrees(Math.atan2(-adj[2].toDouble(), -adj[5].toDouble()))
+        }
+    }
 
     private fun startCompass(sink: EventChannel.EventSink, lat: Double, lng: Double) {
         stopCompass()
         val sm = getSystemService(Context.SENSOR_SERVICE) as SensorManager
-        val sensor = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
-        if (sensor == null) {
-            sink.error("no_sensor", "لا يوجد حسّاس اتجاه في هذا الجهاز", null)
-            return
-        }
         val declination = try {
             GeomagneticField(lat.toFloat(), lng.toFloat(), 0f, System.currentTimeMillis()).declination
         } catch (e: Throwable) {
@@ -275,36 +298,67 @@ class MainActivity : FlutterActivity() {
         }
         val rm = FloatArray(9)
         val adj = FloatArray(9)
-        val ori = FloatArray(3)
+
+        fun emit() {
+            var az = azimuthOf(rm, adj) + declination
+            az = (az % 360.0 + 360.0) % 360.0
+            sink.success(mapOf("h" to az, "a" to compassAccuracy))
+        }
+
+        // ١) متجه الدوران (يحتاج جيروسكوبًا غالبًا)، ثم ٢) متجه الدوران المغناطيسي
+        val rv = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+            ?: sm.getDefaultSensor(Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR)
+        if (rv != null) {
+            val listener = object : SensorEventListener {
+                override fun onSensorChanged(event: SensorEvent) {
+                    SensorManager.getRotationMatrixFromVector(rm, event.values)
+                    emit()
+                }
+
+                override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
+                    compassAccuracy = accuracy
+                }
+            }
+            compassListener = listener
+            sm.registerListener(listener, rv, SensorManager.SENSOR_DELAY_UI)
+            return
+        }
+
+        // ٣) مقياس التسارع + المجال المغناطيسي مع تنعيم بسيط
+        val acc = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+        val mag = sm.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
+        if (acc == null || mag == null) {
+            sink.error("no_sensor", "لا يوجد حسّاس اتجاه في هذا الجهاز", null)
+            return
+        }
+        val g = FloatArray(3)
+        val m = FloatArray(3)
+        var hasG = false
+        var hasM = false
+        val alpha = 0.15f
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
-                SensorManager.getRotationMatrixFromVector(rm, event.values)
-                var ax = SensorManager.AXIS_X
-                var ay = SensorManager.AXIS_Y
-                val rotation = windowManager.defaultDisplay.rotation
-                if (rotation == Surface.ROTATION_90) {
-                    ax = SensorManager.AXIS_Y
-                    ay = SensorManager.AXIS_MINUS_X
-                } else if (rotation == Surface.ROTATION_180) {
-                    ax = SensorManager.AXIS_MINUS_X
-                    ay = SensorManager.AXIS_MINUS_Y
-                } else if (rotation == Surface.ROTATION_270) {
-                    ax = SensorManager.AXIS_MINUS_Y
-                    ay = SensorManager.AXIS_X
+                if (event.sensor.type == Sensor.TYPE_ACCELEROMETER) {
+                    for (i in 0..2) {
+                        g[i] = if (hasG) g[i] + alpha * (event.values[i] - g[i]) else event.values[i]
+                    }
+                    hasG = true
+                } else if (event.sensor.type == Sensor.TYPE_MAGNETIC_FIELD) {
+                    for (i in 0..2) {
+                        m[i] = if (hasM) m[i] + alpha * (event.values[i] - m[i]) else event.values[i]
+                    }
+                    hasM = true
+                    if (hasG && SensorManager.getRotationMatrix(rm, null, g, m)) emit()
                 }
-                SensorManager.remapCoordinateSystem(rm, ax, ay, adj)
-                SensorManager.getOrientation(adj, ori)
-                var az = Math.toDegrees(ori[0].toDouble()) + declination
-                az = (az % 360.0 + 360.0) % 360.0
-                sink.success(mapOf("h" to az, "a" to compassAccuracy))
             }
 
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
-                compassAccuracy = accuracy
+                if (sensor != null && sensor.type == Sensor.TYPE_MAGNETIC_FIELD) compassAccuracy = accuracy
             }
         }
         compassListener = listener
-        sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+        sm.registerListener(listener, acc, SensorManager.SENSOR_DELAY_UI)
+        sm.registerListener(listener, mag, SensorManager.SENSOR_DELAY_UI)
     }
 
     private fun stopCompass() {
