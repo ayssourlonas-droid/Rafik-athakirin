@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import 'data_hadith.dart';
 import 'data_repo.dart';
+import 'screen_sira.dart';
 import 'theme_app.dart';
 
 class HadithListScreen extends StatefulWidget {
@@ -42,6 +43,7 @@ class _HadithListScreenState extends State<HadithListScreen> {
           ];
           return Column(
             children: [
+              const HadithSiraSwitcher(current: 0),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                 child: TextField(

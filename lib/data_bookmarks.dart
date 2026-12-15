@@ -11,6 +11,9 @@ class Bookmarks extends ChangeNotifier {
   static const String _prefKey = 'quran_bookmarks';
   static const String _lastPageKey = 'quran_last_page';
   static const String _lastModeKey = 'quran_last_mode';
+  static const String _dhikrTabKey = 'dhikr_last_tab';
+  static const String _hadithTabKey = 'hadith_last_tab';
+  static const String _siraChapterKey = 'sira_last_chapter';
   static const String red = 'red';
   static const String blue = 'blue';
 
@@ -21,6 +24,15 @@ class Bookmarks extends ChangeNotifier {
 
   /// آخر نوع عرض للقرآن: 0 بطاقات، 1 صفحة، 2 مصحف (الافتراضي: المصحف).
   int lastMode = 2;
+
+  /// آخر جزء استُعمل في «الأذكار والمسبحة»: 0 مسبحة، 1 صباح، 2 مساء، 3 نوم (-1 = لم يُحفظ بعد).
+  int lastDhikrTab = -1;
+
+  /// آخر جزء في «الأحاديث والسيرة»: 0 أحاديث، 1 سيرة.
+  int lastHadithTab = 0;
+
+  /// آخر باب قُرئ من السيرة (-1 = لم يُقرأ شيء).
+  int lastSiraChapter = -1;
   SharedPreferences? _prefs;
 
   Future<void> init() async {
@@ -28,6 +40,10 @@ class Bookmarks extends ChangeNotifier {
     lastPage = _prefs!.getInt(_lastPageKey) ?? 0;
     final m = _prefs!.getInt(_lastModeKey) ?? 2;
     lastMode = (m >= 0 && m <= 2) ? m : 2;
+    final t = _prefs!.getInt(_dhikrTabKey) ?? -1;
+    lastDhikrTab = (t >= 0 && t <= 3) ? t : -1;
+    lastHadithTab = (_prefs!.getInt(_hadithTabKey) ?? 0) == 1 ? 1 : 0;
+    lastSiraChapter = _prefs!.getInt(_siraChapterKey) ?? -1;
     final raw = _prefs!.getString(_prefKey);
     if (raw == null) return;
     try {
@@ -42,6 +58,25 @@ class Bookmarks extends ChangeNotifier {
     if (page == lastPage) return;
     lastPage = page;
     _prefs?.setInt(_lastPageKey, page);
+  }
+
+  void setLastHadithTab(int tab) {
+    final t = tab == 1 ? 1 : 0;
+    if (t == lastHadithTab) return;
+    lastHadithTab = t;
+    _prefs?.setInt(_hadithTabKey, t);
+  }
+
+  void setLastSiraChapter(int chapter) {
+    if (chapter < 0 || chapter == lastSiraChapter) return;
+    lastSiraChapter = chapter;
+    _prefs?.setInt(_siraChapterKey, chapter);
+  }
+
+  void setLastDhikrTab(int tab) {
+    if (tab < 0 || tab > 3 || tab == lastDhikrTab) return;
+    lastDhikrTab = tab;
+    _prefs?.setInt(_dhikrTabKey, tab);
   }
 
   void setLastMode(int mode) {

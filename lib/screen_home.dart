@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'screen_asma.dart';
 import 'screen_dhikr.dart';
-import 'screen_hadith.dart';
+import 'screen_sira.dart';
 import 'screen_prayer_times.dart';
 import 'screen_qibla.dart';
 import 'screen_quran_book.dart';
@@ -28,12 +28,16 @@ class HomeScreen extends StatelessWidget {
 
   void _open(BuildContext context, _Tile t) {
     if (t.enabled) {
+      if (t.label == 'الأذكار والمسبحة') {
+        openDhikr(context);
+        return;
+      }
+      if (t.label == 'الأحاديث والسيرة') {
+        openHadithSira(context);
+        return;
+      }
       final Widget screen;
       switch (t.label) {
-        case 'الأحاديث والسيرة':
-          screen = const HadithListScreen();
-        case 'الأذكار والمسبحة':
-          screen = const DhikrHubScreen();
         case 'الأسماء الحسنى':
           screen = const AsmaScreen();
         default:

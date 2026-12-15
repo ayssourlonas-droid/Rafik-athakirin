@@ -13,6 +13,7 @@ import 'service_keys.dart';
 import 'service_sfx.dart';
 import 'sheet_tasbih_history.dart';
 import 'sheet_tasbih_options.dart';
+import 'screen_dhikr.dart';
 import 'theme_app.dart';
 
 class TasbihScreen extends StatefulWidget {
@@ -552,12 +553,12 @@ class _TasbihScreenState extends State<TasbihScreen> with SingleTickerProviderSt
     );
   }
 
-  /// زر أيقونة صورة مدمج (خمسة أزرار في الشريط العلوي).
+  /// زر أيقونة صورة في الشريط العلوي (ثلاثة أزرار: الصوت والشاشة، السجل، التذكيرات).
   Widget _bar({required String tooltip, required Widget icon, required VoidCallback onPressed}) {
     return IconButton(
       tooltip: tooltip,
       padding: const EdgeInsets.all(5),
-      constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
       icon: icon,
       onPressed: onPressed,
     );
@@ -570,7 +571,7 @@ class _TasbihScreenState extends State<TasbihScreen> with SingleTickerProviderSt
       actions: [
         _bar(
           tooltip: 'إعدادات الصوت والشاشة',
-          icon: AppIcons.dimmed(AppIcons.sounds(size: 28), dim: !_t.volumeKeys),
+          icon: AppIcons.dimmed(AppIcons.sounds(size: 34), dim: !_t.volumeKeys),
           onPressed: () => showTasbihOptions(context, onChanged: () {
             _applyKeys();
             setState(() {});
@@ -578,32 +579,23 @@ class _TasbihScreenState extends State<TasbihScreen> with SingleTickerProviderSt
         ),
         _bar(
           tooltip: 'سجل الأيام',
-          icon: AppIcons.log(size: 28),
+          icon: AppIcons.log(size: 34),
           onPressed: () => showTasbihHistory(context),
         ),
         _bar(
           tooltip: 'التذكيرات',
-          icon: AppIcons.bell(size: 28),
+          icon: AppIcons.bell(size: 34),
           onPressed: _showReminders,
         ),
-        ListenableBuilder(
-          listenable: _t,
-          builder: (context, _) => _bar(
-            tooltip: _t.sound ? 'إيقاف الصوت' : 'تشغيل الصوت',
-            icon: AppIcons.sound(on: _t.sound, size: 28),
-            onPressed: _t.toggleSound,
-          ),
-        ),
-        ListenableBuilder(
-          listenable: _t,
-          builder: (context, _) => _bar(
-            tooltip: _t.vibrate ? 'إيقاف الاهتزاز' : 'تشغيل الاهتزاز',
-            icon: AppIcons.dimmed(AppIcons.vibrate(size: 28), dim: !_t.vibrate),
-            onPressed: _t.toggleVibrate,
-          ),
-        ),
       ],
-      body: ListenableBuilder(listenable: _t, builder: (context, _) => _content(context)),
+      body: Column(
+        children: [
+          const DhikrSwitcher(current: 0),
+          Expanded(
+            child: ListenableBuilder(listenable: _t, builder: (context, _) => _content(context)),
+          ),
+        ],
+      ),
     );
   }
 }

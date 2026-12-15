@@ -1,4 +1,4 @@
-// خيارات المسبحة: العدّ بأزرار الصوت، الشاشة المطفأة، نطق الذكر، إبقاء الشاشة مضاءة.
+// خيارات المسبحة: صوت المسبحة والاهتزاز، ثم العدّ بأزرار الصوت، الشاشة المطفأة، نطق الذكر، إبقاء الشاشة مضاءة.
 import 'package:flutter/material.dart';
 
 import 'data_tasbih.dart';
@@ -43,8 +43,36 @@ class _OptionsSheet extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('أزرار الصوت والشاشة', style: TextStyle(color: AppColors.gold, fontSize: 18)),
+              const Text('الصوت والاهتزاز والشاشة',
+                  style: TextStyle(color: AppColors.gold, fontSize: 18)),
               const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                activeColor: AppColors.gold,
+                secondary: AppIcons.sound(on: t.sound, size: 36),
+                title: const Text('صوت المسبحة', style: TextStyle(color: AppColors.textLight)),
+                subtitle: const Text(
+                  'نقرة عند كل تسبيحة ونغمة عند اكتمال العدد.',
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                ),
+                value: t.sound,
+                onChanged: (_) => t.toggleSound(),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                activeColor: AppColors.gold,
+                secondary: AppIcons.dimmed(AppIcons.vibrate(size: 36), dim: !t.vibrate),
+                title: const Text('الاهتزاز', style: TextStyle(color: AppColors.textLight)),
+                subtitle: const Text(
+                  'اهتزاز خفيف عند كل تسبيحة.',
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                ),
+                value: t.vibrate,
+                onChanged: (_) => t.toggleVibrate(),
+              ),
+              const Divider(color: AppColors.cardBorder, height: 20),
+              const Text('أزرار الصوت في الهاتف',
+                  style: TextStyle(color: AppColors.goldSoft, fontSize: 15)),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 activeColor: AppColors.gold,

@@ -74,6 +74,16 @@ class AppIcons {
 }
 
 class AppDecor {
+  /// ورقة بلون المصحف وإطاره مع ظل خفيف (بطاقات الأذكار وغيرها).
+  static BoxDecoration paper({double radius = 14}) => BoxDecoration(
+        color: AppColors.paper,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: AppColors.paperEdge, width: 2),
+        boxShadow: const [
+          BoxShadow(color: Color(0x55000000), blurRadius: 8, offset: Offset(0, 3)),
+        ],
+      );
+
   /// بطاقة بحواف مستمرة ناعمة (squircle) كأيقونات الواجهة: تدرّج تيل خفيف، وحد ذهبي رفيع، وظل عميق.
   static ShapeDecoration glass({
     bool glow = false,
@@ -237,6 +247,74 @@ class AppBackground extends StatelessWidget {
           ),
           child,
         ],
+      ),
+    );
+  }
+}
+
+/// شريط تبديل بين أجزاء قسم واحد: الجزء المختار بلون مميِّز، ونقطة صغيرة اختيارية على جزء مقترح [hint].
+class SectionTabs extends StatelessWidget {
+  const SectionTabs({
+    super.key,
+    required this.labels,
+    required this.current,
+    required this.onSelect,
+    this.hint,
+  });
+
+  final List<String> labels;
+  final int current;
+  final ValueChanged<int> onSelect;
+  final int? hint;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+      padding: const EdgeInsets.all(4),
+      decoration: AppDecor.glass(radius: 22),
+      child: Row(
+        children: [
+          for (var i = 0; i < labels.length; i++) Expanded(child: _chip(i)),
+        ],
+      ),
+    );
+  }
+
+  Widget _chip(int i) {
+    final selected = i == current;
+    return Material(
+      color: selected ? AppColors.gold : Colors.transparent,
+      shape: const StadiumBorder(),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: selected ? null : () => onSelect(i),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          child: Center(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  labels[i],
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                    color: selected ? AppColors.bgDeep : AppColors.textLight,
+                  ),
+                ),
+                if (hint == i && !selected) ...[
+                  const SizedBox(width: 5),
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: const BoxDecoration(color: AppColors.gold, shape: BoxShape.circle),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

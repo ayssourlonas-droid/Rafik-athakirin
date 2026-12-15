@@ -1,118 +1,63 @@
-// «الأذكار والمسبحة»: قسم واحد بجزأين منفصلين وواضحين: المسبحة (فعّالة) والأذكار (قادمة).
+// «الأذكار والمسبحة»: قسم واحد بشريط تبديل واحد (المسبحة | الصباح | المساء | النوم) يظهر في أعلى كل
+// شاشاته، فينتقل المستخدم بين العدّ الحر والأذكار المأثورة بلمسة ودون شاشة وسيطة. يُفتح القسم
+// من الرئيسية على آخر جزء استُعمل، وأول مرة على الأذكار الأنسب لساعة الهاتف.
 import 'package:flutter/material.dart';
 
+import 'data_bookmarks.dart';
+import 'screen_adhkar.dart';
 import 'screen_tasbih.dart';
 import 'theme_app.dart';
 
-class DhikrHubScreen extends StatelessWidget {
-  const DhikrHubScreen({super.key});
+const List<String> _kTabLabels = ['المسبحة', 'الصباح', 'المساء', 'النوم'];
+const List<String> _kAdhkarIds = ['morning', 'evening', 'sleep'];
 
-  @override
-  Widget build(BuildContext context) {
-    return AppScaffold(
-      title: 'الأذكار والمسبحة',
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-        children: [
-          _HubCard(
-            asset: 'assets/images/a1c.webp',
-            title: 'المسبحة',
-            subtitle: 'عدّ التسبيح بالضغط أو بأزرار الصوت، مع سجل الأيام والتذكيرات.',
-            enabled: true,
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const TasbihScreen()),
-            ),
-          ),
-          const SizedBox(height: 16),
-          _HubCard(
-            icon: Icons.favorite,
-            title: 'الأذكار',
-            subtitle: 'أذكار الصباح والمساء والنوم وغيرها.',
-            enabled: false,
-            onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('قريباً إن شاء الله 🚧')),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+/// رقم جزء الأذكار الأنسب الآن (١ صباح، ٢ مساء، ٣ نوم) بحسب ساعة الهاتف تقريبًا.
+int suggestedDhikrTab() {
+  final h = DateTime.now().hour;
+  if (h >= 3 && h < 12) return 1;
+  if (h >= 12 && h < 21) return 2;
+  return 3;
 }
 
-class _HubCard extends StatelessWidget {
-  const _HubCard({
-    required this.title,
-    required this.subtitle,
-    required this.enabled,
-    required this.onTap,
-    this.asset,
-    this.icon,
-  });
+/// رقم الجزء لقسم أذكار معيّن.
+int dhikrTabOfCategory(String id) {
+  final k = _kAdhkarIds.indexOf(id);
+  return k < 0 ? 1 : k + 1;
+}
 
-  final String title;
-  final String subtitle;
-  final bool enabled;
-  final VoidCallback onTap;
-  final String? asset;
-  final IconData? icon;
+/// المسار إلى جزء من القسم (٠ مسبحة، ١–٣ أذكار) بانتقال تلاشٍ قصير ليبدو التبديل داخل شاشة واحدة.
+Route<void> dhikrRoute(int tab) {
+  Bookmarks.i.setLastDhikrTab(tab);
+  final Widget screen =
+      tab == 0 ? const TasbihScreen() : AdhkarReaderScreen(categoryId: _kAdhkarIds[tab - 1]);
+  return PageRouteBuilder<void>(
+    transitionDuration: const Duration(milliseconds: 160),
+    reverseTransitionDuration: const Duration(milliseconds: 160),
+    pageBuilder: (_, __, ___) => screen,
+    transitionsBuilder: (_, anim, __, child) => FadeTransition(opacity: anim, child: child),
+  );
+}
+
+/// يفتح القسم من الرئيسية على آخر جزء استُعمل.
+void openDhikr(BuildContext context) {
+  final last = Bookmarks.i.lastDhikrTab;
+  final tab = (last >= 0 && last < _kTabLabels.length) ? last : suggestedDhikrTab();
+  Navigator.of(context).push(dhikrRoute(tab));
+}
+
+/// شريط التبديل بين أجزاء القسم؛ [current] هو الجزء المعروض الآن.
+class DhikrSwitcher extends StatelessWidget {
+  const DhikrSwitcher({super.key, required this.current});
+
+  final int current;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      customBorder: ContinuousRectangleBorder(borderRadius: BorderRadius.circular(30)),
-      onTap: onTap,
-      child: Ink(
-        padding: const EdgeInsets.all(16),
-        decoration: AppDecor.glass(glow: enabled, radius: 30),
-        child: Row(
-          children: [
-            if (asset != null)
-              Image.asset(asset!, width: 72, height: 72, filterQuality: FilterQuality.medium)
-            else
-              Opacity(
-                opacity: enabled ? 1 : 0.55,
-                child: Container(
-                  width: 72,
-                  height: 72,
-                  decoration: ShapeDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [AppColors.tealRim, AppColors.bgMid],
-                    ),
-                    shape: ContinuousRectangleBorder(
-                      borderRadius: BorderRadius.circular(24),
-                      side: BorderSide(color: AppColors.tealGlow.withValues(alpha: 0.6), width: 1.3),
-                    ),
-                  ),
-                  child: Icon(icon, size: 38, color: AppColors.gold),
-                ),
-              ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
-                      color: enabled ? AppColors.textLight : AppColors.textMuted,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    enabled ? subtitle : '$subtitle (قريبًا)',
-                    style: const TextStyle(fontSize: 13, color: AppColors.textMuted, height: 1.5),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_left, color: AppColors.textMuted),
-          ],
-        ),
-      ),
+    return SectionTabs(
+      labels: _kTabLabels,
+      current: current,
+      hint: suggestedDhikrTab(), // نقطة على الأذكار الأنسب لوقت اليوم
+      onSelect: (i) => Navigator.of(context).pushReplacement(dhikrRoute(i)),
     );
   }
 }
