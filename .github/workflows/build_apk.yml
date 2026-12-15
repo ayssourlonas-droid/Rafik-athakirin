@@ -7,6 +7,10 @@ on:
     paths-ignore:
       - '*.zip'   # رفع الزيب وحده لا يشغّل البناء؛ يبدأ بعد الفك (unzip-upload)
 
+# تكفي صلاحية الكتابة على المحتوى لخطوة حفظ pubspec.lock الأخيرة فقط
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -40,10 +44,13 @@ jobs:
           cp -r lib /tmp/keep/lib
           cp pubspec.yaml /tmp/keep/pubspec.yaml
           cp analysis_options.yaml /tmp/keep/analysis_options.yaml
+          if [ -f pubspec.lock ]; then cp pubspec.lock /tmp/keep/pubspec.lock; fi
           flutter create --platforms=android --org com.lamouchi --project-name rafiq_adhakirin .
           rm -rf lib && cp -r /tmp/keep/lib lib
           cp /tmp/keep/pubspec.yaml pubspec.yaml
           cp /tmp/keep/analysis_options.yaml analysis_options.yaml
+          # pubspec.lock المرفوع يثبّت إصدارات الحزم؛ وإن لم يوجد نحذف ما ولّده القالب فيُولَّد من pubspec.yaml
+          if [ -f /tmp/keep/pubspec.lock ]; then cp /tmp/keep/pubspec.lock pubspec.lock; else rm -f pubspec.lock; fi
           rm -rf test
 
       - name: اسم التطبيق بالعربية
@@ -100,3 +107,19 @@ jobs:
         with:
           name: rafiq-adhakirin-aab
           path: build/app/outputs/bundle/release/app-release.aab
+
+      # أول بناء ناجح يحفظ pubspec.lock في المستودع، فتثبت إصدارات الحزم في كل بناء بعده.
+      # يتحدّث تلقائيًا فقط حين تتغيّر اعتماديات pubspec.yaml. وحفظه من هنا لا يعيد تشغيل البناء.
+      # إن فشلت الخطوة (كصلاحيات المستودع) لا يفشل البناء.
+      - name: حفظ pubspec.lock في المستودع
+        continue-on-error: true
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f pubspec.lock
+          if git diff --cached --quiet; then
+            echo "pubspec.lock محفوظ ولم يتغيّر"
+          else
+            git commit -m "pubspec.lock: تثبيت إصدارات الحزم"
+            git push origin HEAD:${{ github.ref_name }}
+          fi
