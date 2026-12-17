@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'data_bookmarks.dart';
+import 'data_fonts.dart';
 import 'data_repo.dart';
 import 'data_settings.dart';
 import 'data_prayerlog.dart';
@@ -15,6 +16,7 @@ import 'screen_quran_book.dart';
 import 'screen_tasbih.dart';
 import 'service_location.dart';
 import 'service_notifications.dart';
+import 'service_renewal.dart';
 import 'theme_app.dart';
 
 class RafiqApp extends StatefulWidget {
@@ -35,7 +37,9 @@ class _RafiqAppState extends State<RafiqApp> with WidgetsBindingObserver {
     await Wird.i.init();
     await PrayerLog.i.init();
     await AppSettings.i.init();
+    if (mounted) setState(() {}); // يطبّق خط الواجهة المحفوظ
     await NotificationService.i.init();
+    await AdhanRenewal.register();
     AppSettings.i.addListener(_scheduleSoon);
     _scheduleSoon();
     LocationService.autoRefresh(); // الموقع تلقائي (GPS)؛ لا ننتظره كي لا نؤخر الإقلاع
@@ -50,6 +54,17 @@ class _RafiqAppState extends State<RafiqApp> with WidgetsBindingObserver {
   }
 
   final GlobalKey<NavigatorState> _nav = GlobalKey<NavigatorState>();
+  ThemeData? _theme;
+  String? _themeFont;
+
+  // نبني الثيم من جديد عند تغيّر الخط فقط
+  ThemeData _themeFor(String? family) {
+    if (_theme == null || _themeFont != family) {
+      _themeFont = family;
+      _theme = buildAppTheme(fontFamily: family);
+    }
+    return _theme!;
+  }
   bool _adhanOpen = false;
 
   void _onTasbih() {
@@ -145,11 +160,13 @@ class _RafiqAppState extends State<RafiqApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return ListenableBuilder(
+      listenable: AppSettings.i,
+      builder: (context, _) => MaterialApp(
       navigatorKey: _nav,
       debugShowCheckedModeBanner: false,
       title: 'رفيق الذاكرين',
-      theme: buildAppTheme(),
+      theme: _themeFor(UiFonts.byId(AppSettings.i.uiFont).family),
       // التطبيق كله من اليمين إلى اليسار
       builder: (context, child) => Directionality(
         textDirection: TextDirection.rtl,
@@ -167,6 +184,7 @@ class _RafiqAppState extends State<RafiqApp> with WidgetsBindingObserver {
           return const HomeScreen();
         },
       ),
+    ),
     );
   }
 }

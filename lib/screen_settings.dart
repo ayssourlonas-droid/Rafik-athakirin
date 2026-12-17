@@ -11,6 +11,9 @@ import 'data_repo.dart';
 import 'data_settings.dart';
 import 'data_wird.dart';
 import 'prayer_calc.dart';
+import 'data_fonts.dart';
+import 'screen_about.dart';
+import 'screen_fonts.dart';
 import 'service_lockscreen.dart';
 import 'service_notifications.dart';
 import 'sheet_location.dart';
@@ -373,6 +376,30 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
             const Text(
               'الحساب جدولي تقريبي وقد يختلف يومًا عن الرؤية أو عن أم القرى؛ اضبط الأيام ليوافق بلدك.',
               style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+            ),
+          ]),
+          _section('خط التطبيق', [
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.text_fields, color: AppColors.gold),
+              title: const Text('اختيار خط الواجهة',
+                  style: TextStyle(color: AppColors.textLight, fontSize: 15)),
+              subtitle: Text(UiFonts.byId(s.uiFont).label,
+                  style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+              trailing: const Icon(Icons.chevron_left, color: AppColors.textMuted),
+              onTap: () => Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => const FontPickerScreen())),
+            ),
+          ]),
+          _section('عن التطبيق', [
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.info_outline, color: AppColors.gold),
+              title: const Text('المصادر والتراخيص وسياسة الخصوصية',
+                  style: TextStyle(color: AppColors.textLight, fontSize: 15)),
+              trailing: const Icon(Icons.chevron_left, color: AppColors.textMuted),
+              onTap: () => Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => const AboutScreen())),
             ),
           ]),
           ],

@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'data_hijri.dart';
 import 'prayer_calc.dart';
 import 'service_timezone.dart';
 
@@ -135,7 +136,7 @@ const List<CityPreset> kCities = [
   CityPreset('دكا', 23.8103, 90.4125, 'Asia/Dhaka', 'karachi'),
   CityPreset('كابول', 34.5553, 69.2075, 'Asia/Kabul', 'karachi'),
   CityPreset('طشقند', 41.2995, 69.2401, 'Asia/Tashkent', 'mwl'),
-  CityPreset('كوالالمبور', 3.139, 101.6869, 'Asia/Kuala_Lumpur', 'seasia'),
+  CityPreset('كوالالمبور', 3.139, 101.6869, 'Asia/Kuala_Lumpur', 'malaysia'),
   CityPreset('جاكرتا', -6.2088, 106.8456, 'Asia/Jakarta', 'seasia'),
   CityPreset('سنغافورة', 1.3521, 103.8198, 'Asia/Singapore', 'seasia'),
   CityPreset('طوكيو', 35.6762, 139.6503, 'Asia/Tokyo', 'mwl'),
@@ -162,6 +163,7 @@ class AppSettings extends ChangeNotifier {
   String voiceId = 'a1';
   bool countdownEnabled = true;
   String tzId = ''; // منطقة المدينة المختارة؛ فارغ = ساعة الهاتف
+  String uiFont = ''; // معرّف خط الواجهة (data_fonts.dart)؛ فارغ = خط النظام
   bool latinDigits = false; // false = أرقام عربية (٠١٢)، true = لاتينية (012)
   bool maghrebMonths = false; // false = يناير، فبراير… ، true = جانفي، فيفري… (المغرب العربي)
   final Map<String, int> _adjust = {}; // دقائق الضبط لكل صلاة
@@ -220,6 +222,7 @@ class AppSettings extends ChangeNotifier {
       } catch (_) {}
     }
     latinDigits = p.getBool('latinDigits') ?? false;
+    uiFont = p.getString('uiFont') ?? '';
     maghrebMonths = p.getBool('maghrebMonths') ?? false;
     final rawAdj = p.getString('adjust');
     if (rawAdj != null) {
@@ -265,6 +268,7 @@ class AppSettings extends ChangeNotifier {
     await p.setBool('gpsAsked', gpsAsked);
     await p.setString('follows', json.encode([for (final f in follows) f.toJson()]));
     await p.setBool('latinDigits', latinDigits);
+    await p.setString('uiFont', uiFont);
     await p.setBool('maghrebMonths', maghrebMonths);
     await p.setString('adjust', json.encode(_adjust));
     await p.setString('modes', json.encode({for (final e in _modes.entries) e.key: e.value.index}));
@@ -302,7 +306,12 @@ class AppSettings extends ChangeNotifier {
         hanafi: hanafi,
         zoneOffset: TzService.offsetAt(tzId, day.year, day.month, day.day),
         adjust: adjustMap,
+        ramadan: isRamadan(day),
       );
+
+  /// هل يوم [day] في رمضان (بحساب التقويم الهجري المضبوط بإزاحة المستخدم).
+  bool isRamadan(DateTime day) =>
+      Hijri.fromGregorian(day.year, day.month, day.day, offsetDays: hijriOffset).month == 9;
 
   void setHijriOffset(int days) {
     hijriOffset = days.clamp(-2, 2).toInt();
@@ -371,6 +380,7 @@ class AppSettings extends ChangeNotifier {
         method: methodById(f.method),
         hanafi: false,
         zoneOffset: TzService.offsetAt(f.tz, day.year, day.month, day.day),
+        ramadan: isRamadan(day),
       );
 
   /// "الآن" بتوقيت المكان المختار.
@@ -394,6 +404,11 @@ class AppSettings extends ChangeNotifier {
 
   void setLatinDigits(bool v) {
     latinDigits = v;
+    _commit();
+  }
+
+  void setUiFont(String id) {
+    uiFont = id;
     _commit();
   }
 

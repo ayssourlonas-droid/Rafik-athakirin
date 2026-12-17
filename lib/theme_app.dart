@@ -346,8 +346,9 @@ class AppScaffold extends StatelessWidget {
   }
 }
 
-ThemeData buildAppTheme() {
+ThemeData buildAppTheme({String? fontFamily}) {
   final base = ThemeData(
+    fontFamily: fontFamily,
     brightness: Brightness.dark,
     useMaterial3: true,
     scaffoldBackgroundColor: AppColors.bgDeep,
@@ -357,17 +358,18 @@ ThemeData buildAppTheme() {
     ).copyWith(primary: AppColors.gold, surface: AppColors.bgMid),
   );
   return base.copyWith(
-    appBarTheme: const AppBarTheme(
+    appBarTheme: AppBarTheme(
       backgroundColor: AppColors.bgDeep,
       foregroundColor: AppColors.gold,
       elevation: 0,
       centerTitle: true,
       titleTextStyle: TextStyle(
+        fontFamily: fontFamily,
         fontSize: 22,
         fontWeight: FontWeight.bold,
         color: AppColors.gold,
       ),
-      shape: Border(bottom: BorderSide(color: AppColors.cardBorder)),
+      shape: const Border(bottom: BorderSide(color: AppColors.cardBorder)),
     ),
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: <TargetPlatform, PageTransitionsBuilder>{

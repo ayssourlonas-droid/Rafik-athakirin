@@ -14,6 +14,7 @@ dependencies:
   flutter_local_notifications: ^19.0.0
   geolocator: ^13.0.2
   timezone: ^0.10.0
+  workmanager: ^0.10.0
 
 flutter:
   uses-material-design: true
@@ -29,6 +30,31 @@ flutter:
     - family: UthmanicHafs
       fonts:
         - asset: assets/fonts/UthmanicHafs_v22.ttf
+    - family: Amiri
+      fonts:
+        - asset: assets/ui_fonts/Amiri-Regular.ttf
+        - asset: assets/ui_fonts/Amiri-Bold.ttf
+          weight: 700
+    - family: ScheherazadeNew
+      fonts:
+        - asset: assets/ui_fonts/ScheherazadeNew-Regular.ttf
+        - asset: assets/ui_fonts/ScheherazadeNew-Bold.ttf
+          weight: 700
+    - family: Tajawal
+      fonts:
+        - asset: assets/ui_fonts/Tajawal-Regular.ttf
+        - asset: assets/ui_fonts/Tajawal-Bold.ttf
+          weight: 700
+    - family: Almarai
+      fonts:
+        - asset: assets/ui_fonts/Almarai-Regular.ttf
+        - asset: assets/ui_fonts/Almarai-Bold.ttf
+          weight: 700
+    - family: ArefRuqaa
+      fonts:
+        - asset: assets/ui_fonts/ArefRuqaa-Regular.ttf
+        - asset: assets/ui_fonts/ArefRuqaa-Bold.ttf
+          weight: 700
 
   shaders:
     - assets/shaders/page_curl.frag

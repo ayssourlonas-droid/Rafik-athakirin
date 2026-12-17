@@ -7,6 +7,7 @@
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/services.dart' show MethodChannel, MissingPluginException, PlatformException;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import 'data_format.dart';
@@ -71,6 +72,8 @@ class NotificationService {
   static const int _adhanDays = 21;
   static const int _renewBeforeDays = 3;
   static const int _renewId = 6000;
+  static const String _endKey = 'adhanEnd'; // نهاية آخر أذان مجدول (ميلي ثانية)
+  static const int _renewWhenLeftDays = 10; // يجدّد الخلفية متى بقي للأذان هذا العدد من الأيام أو أقل
 
   /// يُضبط عند الضغط على إشعار أذان أو عند فتحه بملء الشاشة؛ يستمع إليه app_root ليفتح AdhanScreen.
   static final ValueNotifier<AdhanAlert?> adhanAlert = ValueNotifier<AdhanAlert?>(null);
@@ -100,7 +103,7 @@ class NotificationService {
   AndroidFlutterLocalNotificationsPlugin? get _android =>
       _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
 
-  Future<void> init() async {
+  Future<void> init({bool background = false}) async {
     if (_ready) return;
     try {
       TzService.ensureInit();
@@ -112,6 +115,7 @@ class NotificationService {
       );
       await _createChannels();
       _ready = true;
+      if (background) return; // عزل الخلفية بلا نشاط رئيسي: لا تفاصيل إطلاق
       // التطبيق فُتح من إشعار (أو بملء الشاشة) وهو مغلق تمامًا
       final launch = await _plugin.getNotificationAppLaunchDetails();
       if (launch?.didNotificationLaunchApp == true) {
@@ -605,6 +609,8 @@ class NotificationService {
       }
       // تنبيه التجديد: قبل آخر أذان مجدول بثلاثة أيام
       if (events.isNotEmpty) {
+        await (await SharedPreferences.getInstance())
+            .setInt(_endKey, events.last.time.millisecondsSinceEpoch);
         final renewAt = events.last.time.subtract(const Duration(days: _renewBeforeDays));
         if (renewAt.isAfter(now)) {
           await _zoned(
@@ -623,6 +629,56 @@ class NotificationService {
     } catch (e) {
       return lastReport = ScheduleReport(0, false, 'تعذّرت الجدولة: $e');
     }
+  }
+
+  /// تجديد الأذان وحده من الخلفية (WorkManager). لا يمسّ العدّ التنازلي ولا التحديث الحي،
+  /// فلا يحتاج قناة rafiq/live (معرَّفة في MainActivity وغائبة عن عزل الخلفية).
+  Future<void> renewAdhanInBackground(AppSettings s) async {
+    if (!s.hasLocation) return;
+    final p = await SharedPreferences.getInstance();
+    final end = p.getInt(_endKey) ?? 0;
+    final limit = DateTime.now().add(const Duration(days: _renewWhenLeftDays));
+    if (end > limit.millisecondsSinceEpoch) return; // الجدول ما زال طويلًا
+    if (!_ready) await init(background: true);
+    if (!_ready) return;
+    final events = _events(s, _adhanDays);
+    if (events.isEmpty) return;
+    final now = DateTime.now();
+    final exact = await canScheduleExact();
+    final mode = exact
+        ? AndroidScheduleMode.exactAllowWhileIdle
+        : AndroidScheduleMode.inexactAllowWhileIdle;
+    final place = s.placeName.isEmpty ? '' : ' • ${s.placeName}';
+    for (var k = 0; k < events.length; k++) {
+      final e = events[k];
+      if (!e.time.isAfter(now)) continue;
+      await _zoned(
+        1000 + k,
+        'حان الآن وقت صلاة ${e.prayer.nameAr}',
+        'حيّ على الصلاة$place',
+        e.time,
+        _adhanDetails(s.voiceId, s.modeOf(e.prayer)),
+        mode,
+        payload: AdhanAlert.payloadOf(1000 + k, e.prayer.nameAr, e.time),
+      );
+    }
+    // معرّفات قديمة فاضلة إن قلّ عدد الأحداث عن الجدول السابق (تفاديًا لأذان مكرر)
+    for (var k = events.length; k < 150; k++) {
+      await _plugin.cancel(1000 + k);
+    }
+    final renewAt = events.last.time.subtract(const Duration(days: _renewBeforeDays));
+    if (renewAt.isAfter(now)) {
+      await _zoned(
+        _renewId,
+        'ستتوقف إشعارات الأذان قريبًا',
+        'افتح التطبيق مرة واحدة ليتجدّد جدول الأذان تلقائيًا',
+        renewAt,
+        _renewDetails(),
+        AndroidScheduleMode.inexactAllowWhileIdle,
+        payload: 'renew',
+      );
+    }
+    await p.setInt(_endKey, events.last.time.millisecondsSinceEpoch);
   }
 
   /// إشعار تجريبي بعد [seconds] ثانية بالصوت والوضع المختارين.

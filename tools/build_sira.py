@@ -9,7 +9,7 @@
 
 تشغيل:  python3 tools/build_sira.py assets/data/sira.json.gz   (يحتاج إنترنت مرة واحدة)
 بعدها: python3 tools/verify_quran.py --update   (لتسجيل بصمة الملف)
-الترخيص: لم يُتحقق من ترخيص مدونة OpenITI؛ راجع شروطها قبل النشر التجاري (انظر README_ar.md).
+الترخيص: إصدارات OpenITI على Zenodo بترخيص CC BY-NC-SA 4.0 (إسناد + غير تجاري + المشاركة بالمثل للنص المعدَّل)؛ انظر THIRD_PARTY_NOTICES.md وREADME_ar.md.
 """
 import gzip
 import json

@@ -29,18 +29,20 @@ extension PrayerInfo on Prayer {
 }
 
 class CalcMethod {
-  const CalcMethod(this.id, this.nameAr, this.fajrAngle, this.ishaAngle, this.ishaMinutes);
+  const CalcMethod(this.id, this.nameAr, this.fajrAngle, this.ishaAngle, this.ishaMinutes,
+      {this.ramadanIshaMinutes});
 
   final String id;
   final String nameAr;
   final double fajrAngle;
   final double? ishaAngle; // null = العشاء بعد المغرب بدقائق ثابتة
   final double? ishaMinutes;
+  final double? ramadanIshaMinutes; // العشاء بعد المغرب في رمضان إن اختلف (أم القرى: ١٢٠)
 }
 
 const List<CalcMethod> kMethods = [
   CalcMethod('mwl', 'رابطة العالم الإسلامي', 18.0, 17.0, null),
-  CalcMethod('makkah', 'أم القرى (مكة المكرمة)', 18.5, null, 90.0),
+  CalcMethod('makkah', 'أم القرى (مكة المكرمة)', 18.5, null, 90.0, ramadanIshaMinutes: 120.0),
   CalcMethod('egypt', 'الهيئة المصرية العامة للمساحة', 19.5, 17.5, null),
   CalcMethod('karachi', 'جامعة العلوم الإسلامية بكراتشي', 18.0, 18.0, null),
   CalcMethod('isna', 'أمريكا الشمالية (ISNA)', 15.0, 15.0, null),
@@ -51,7 +53,8 @@ const List<CalcMethod> kMethods = [
   CalcMethod('uae', 'الإمارات', 18.2, 18.2, null),
   CalcMethod('qatar', 'قطر', 18.0, null, 90.0),
   CalcMethod('kuwait', 'الكويت', 18.0, 17.5, null),
-  CalcMethod('seasia', 'ماليزيا وسنغافورة وإندونيسيا', 20.0, 18.0, null),
+  CalcMethod('seasia', 'سنغافورة وإندونيسيا', 20.0, 18.0, null),
+  CalcMethod('malaysia', 'ماليزيا (جاكيم)', 18.0, 18.0, null),
   CalcMethod('uoif', 'اتحاد المنظمات الإسلامية في فرنسا (12°)', 12.0, 12.0, null),
 ];
 
@@ -120,6 +123,7 @@ class PrayerCalc {
     required bool hanafi,
     Duration? zoneOffset, // فرق توقيت المدينة المختارة؛ null = ساعة الهاتف
     Map<Prayer, int> adjust = const {}, // دقائق إضافية لكل صلاة (لمطابقة جدول محلي)
+    bool ramadan = false, // لطرق العشاء بدقائق ثابتة تختلف في رمضان (أم القرى)
   }) {
     // فرق التوقيت يؤخذ عند الظهر المحلي، فيشمل تغيّر التوقيت الصيفي في ساعات الفجر الأولى
     final offset = zoneOffset ?? DateTime(date.year, date.month, date.day, 12).timeZoneOffset;
@@ -164,8 +168,9 @@ class PrayerCalc {
       }
     }
     final maghrib = sunset;
-    if (method.ishaMinutes != null && !maghrib.isNaN) {
-      isha = maghrib + method.ishaMinutes! / 60.0;
+    final ishaMin = (ramadan ? method.ramadanIshaMinutes : null) ?? method.ishaMinutes;
+    if (ishaMin != null && !maghrib.isNaN) {
+      isha = maghrib + ishaMin / 60.0;
     }
 
     final off = tz - lng / 15.0;
