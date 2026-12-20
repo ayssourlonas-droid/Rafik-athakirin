@@ -10,6 +10,12 @@
 
 English: the processed text `assets/data/sira.json.gz` is derived from the OpenITI corpus (CC BY-NC-SA 4.0) and is shared under the same license. Changes: page/line markers and footnote numbers removed; text split into chapters, paragraphs and verses; no wording changed.
 
+## شخصيات دليل الوضوء والصلاة — `assets/models/*.bin`
+
+- **المصدر:** Quaternius، حزمة Universal Base Characters (النسخة Standard): `Superhero_Male_FullBody` و`Superhero_Female_FullBody`. https://quaternius.com/packs/universalbasecharacters.html
+- **الترخيص:** CC0 1.0 (التخصيص للملك العام)؛ لا يُشترط الإسناد وقد أبقيناه في «عن التطبيق» تقديرًا.
+- **التعديلات (`tools/build_characters`):** تخفيف المثلثات من نحو 12.5 ألفًا إلى نحو 4.5 ألف للجسم، وخبز لون النسيج في ألوان رؤوس، وتوحيد لون الوجه (بلا ملامح)، وحذف الشعر والحاجبين والعينين، وإضافة طبقات الملابس (قميص وبنطال، ثوب وطاقية، فستان وخمار) تتبع الهيكل العظمي نفسه.
+
 ## خطوط الواجهة — `assets/ui_fonts/`
 
 الأميري، شهرزاد الجديد، تجوال، المراعي، عارف رقعة: SIL Open Font License 1.1. نصوص التراخيص في `assets/ui_fonts/licenses/`.

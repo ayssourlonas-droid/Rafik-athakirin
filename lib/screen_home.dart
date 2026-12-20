@@ -7,7 +7,7 @@ import 'screen_dhikr.dart';
 import 'screen_sira.dart';
 import 'screen_prayer_times.dart';
 import 'screen_qibla.dart';
-import 'screen_mannequin.dart';
+import 'screen_guide.dart';
 import 'screen_quran_book.dart';
 import 'screen_settings.dart';
 import 'view_exact_alarm_notice.dart';
@@ -42,7 +42,7 @@ class HomeScreen extends StatelessWidget {
         case 'الأسماء الحسنى':
           screen = const AsmaScreen();
         case 'الوضوء والصلاة':
-          screen = const MannequinScreen();
+          screen = const GuideScreen();
         default:
           screen = const QuranBookScreen();
       }

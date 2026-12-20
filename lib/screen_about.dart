@@ -48,6 +48,11 @@ class AboutScreen extends StatelessWidget {
           'كلها بترخيص SIL Open Font License 1.1، وتُستعمل دون تعديل.',
     ),
     (
+      'شخصيات دليل الوضوء والصلاة',
+      'حزمة Universal Base Characters من Quaternius (quaternius.com) بترخيص CC0. عُدِّلت: تخفيف المثلثات، '
+          'وإزالة ملامح الوجه، وإضافة ملابس الوضوء والصلاة.',
+    ),
+    (
       'أسماء المدن',
       'GeoNames — geonames.org (ترخيص CC BY 4.0).',
     ),
