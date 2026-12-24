@@ -23,7 +23,7 @@ List<InlineSpan> _tafsirSpans(String text) {
     spans.add(TextSpan(
       text: m.group(0),
       style: const TextStyle(
-        fontFamily: AppText.quranFont,
+        fontFamily: AppText.hafsFont,
         color: AppColors.quoteGreen,
         fontSize: 22,
       ),

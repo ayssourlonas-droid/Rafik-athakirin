@@ -6,6 +6,7 @@ import 'dart:io' show gzip;
 import 'package:flutter/services.dart' show rootBundle;
 
 import 'data_settings.dart';
+import 'theme_app.dart' show AppText;
 
 // ───────────────────── تطبيع النص العربي للبحث ─────────────────────
 final RegExp _marksRe =
@@ -88,11 +89,54 @@ class Repo {
   Repo._();
   static final Repo i = Repo._();
 
-  static const String basmala = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ'; // مطابقة حرفيًا لنص الفاتحة آية 1 في بيانات المجمع (يتحقق منها tools/verify_quran.py)
+  static const String basmalaHafs = 'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ'; // مطابقة حرفيًا لنص الفاتحة آية 1 في بيانات المجمع (يتحقق منها tools/verify_quran.py)
+
+  /// بسملة رأس السور بحسب الرواية: حفص ثابتة، وورش من نص آية الفاتحة الأولى في بيانات المجمع.
+  static String get basmala => AppText.warsh ? i._basmalaWarsh : basmalaHafs;
   static const int pageCount = 604;
 
   List<Surah> surahs = const [];
   bool _ready = false;
+
+  List<List<String>>? _hafsAyahs;
+  List<List<String>>? _warshAyahs;
+  String _basmalaWarsh = basmalaHafs;
+
+  /// يبدّل نص القرآن في كل الشاشات بين حفص (الافتراضي) وورش (نص مجمع الملك فهد بحدود آيات حفص نفسها،
+  /// فيبقى الترقيم والتفسير والصفحات متسقة). يُحمَّل ورش عند أول استعمال. يرجع false عند الفشل
+  /// دون تغيير شيء.
+  Future<bool> applyRiwaya({required bool warsh}) async {
+    if (!_ready) await init();
+    _hafsAyahs ??= [for (final s in surahs) List<String>.of(s.ayahs)];
+    if (warsh && _warshAyahs == null) {
+      try {
+        final data = await rootBundle.load('assets/data/quran_warsh.json.gz');
+        final bytes = gzip.decode(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
+        final m = json.decode(utf8.decode(bytes)) as Map<String, dynamic>;
+        final rows = [
+          for (final s in m['surahs'] as List) [for (final a in s as List) a as String],
+        ];
+        if (rows.length != surahs.length) return false;
+        for (var i = 0; i < rows.length; i++) {
+          if (rows[i].length != _hafsAyahs![i].length) return false;
+        }
+        _warshAyahs = rows;
+        _basmalaWarsh = rows[0][0];
+      } catch (_) {
+        return false;
+      }
+    }
+    final src = warsh ? _warshAyahs! : _hafsAyahs!;
+    for (var i = 0; i < surahs.length; i++) {
+      final list = surahs[i].ayahs;
+      for (var k = 0; k < list.length; k++) {
+        list[k] = src[i][k];
+      }
+    }
+    AppText.warsh = warsh;
+    _rows = null; // فهرس البحث يُعاد بناؤه بنص الرواية الجديدة
+    return true;
+  }
 
   Future<void> init() async {
     if (_ready) return;

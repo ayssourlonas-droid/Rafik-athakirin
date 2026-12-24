@@ -85,7 +85,7 @@ class _AyahFlowViewState extends State<AyahFlowView> {
                 '﴾ سورة ${surah.ar} ﴿',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  fontFamily: AppText.quranFont,
+                  fontFamily: AppText.hafsFont,
                   color: AppColors.inkGold,
                   fontSize: 22,
                   height: 1.5,
@@ -95,8 +95,8 @@ class _AyahFlowViewState extends State<AyahFlowView> {
               ),
             ),
             if (surah.hasBasmalaHeader)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Text(
                   Repo.basmala,
                   textAlign: TextAlign.center,
@@ -113,7 +113,7 @@ class _AyahFlowViewState extends State<AyahFlowView> {
               TextSpan(children: spans),
               textAlign: TextAlign.justify,
               textDirection: TextDirection.rtl,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: AppText.quranFont,
                 fontSize: 28,
                 height: 2.1,

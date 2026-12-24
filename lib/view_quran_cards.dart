@@ -34,7 +34,7 @@ class AyahCardsView extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 8),
             alignment: Alignment.center,
             decoration: _paperCard(),
-            child: const Text(
+            child: Text(
               Repo.basmala,
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -91,7 +91,7 @@ class _AyahCard extends StatelessWidget {
             child: Text(
               text,
               textAlign: TextAlign.start,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: AppText.quranFont,
                 fontSize: 26,
                 height: 2.0,

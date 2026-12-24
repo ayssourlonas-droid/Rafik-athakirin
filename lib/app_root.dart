@@ -38,6 +38,8 @@ class _RafiqAppState extends State<RafiqApp> with WidgetsBindingObserver {
     await PrayerLog.i.init();
     await AppSettings.i.init();
     if (mounted) setState(() {}); // يطبّق خط الواجهة المحفوظ
+    // رواية ورش المحفوظة: نبدّل النص قبل أي شاشة قرآنية (إن تعذّر بقي حفص)
+    if (AppSettings.i.warsh) await Repo.i.applyRiwaya(warsh: true);
     await NotificationService.i.init();
     await AdhanRenewal.register();
     AppSettings.i.addListener(_scheduleSoon);

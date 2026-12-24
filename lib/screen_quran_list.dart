@@ -200,7 +200,7 @@ class _HitTile extends StatelessWidget {
               const SizedBox(height: 6),
               Text(
                 text,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: AppText.quranFont,
                   color: AppColors.textLight,
                   fontSize: 20,

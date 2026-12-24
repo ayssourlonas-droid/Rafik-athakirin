@@ -9,9 +9,12 @@
     هي البسملة بشكلها المرجعي، وأن أي سورة أخرى لا تبدأ آيتها الأولى بكلماتها.
  4) الخط: كل حرف في نص القرآن له رسم حقيقي في الخط (ليس مفقودًا ولا بديلًا أسود/دائرة منقّطة).
     يحتاج fonttools: pip install fonttools. ترميز نص المجمع خاص بخطه، فلا يُبدَّل الخط إلا مع نصه.
+ 5) رواية ورش (assets/data/quran_warsh.json.gz): ١١٤ سورة وعدد آيات كل سورة يطابق الفهرس، والبسملة الورشية
+    في الفاتحة وليست داخل الآية الأولى لغيرها، وكل حرف له رسم في خط ورش الرسمي (UthmanicWarsh*.ttf).
 
 بعد تعديل مقصود في البيانات (استبدال ملف مثلًا): python3 tools/verify_quran.py --update
 """
+import gzip
 import hashlib
 import json
 import pathlib
@@ -46,7 +49,7 @@ def file_hashes():
     return out
 
 
-def check_font(data):
+def check_font(data, pattern="UthmanicHafs*.ttf"):
     """كل حرف مستعمل في نص القرآن له رسم حقيقي في الخط (لا غياب ولا رسم بديل).
 
     الرسم البديل في خطوط المجمع دائرة منقّطة بقرص أسود بعرض كامل (نحو 1442 وحدة) تظهر مكان أي علامة
@@ -57,7 +60,7 @@ def check_font(data):
         from fontTools.ttLib import TTFont
     except ImportError:
         return ["فحص الخط يحتاج fonttools: pip install fonttools"]
-    fonts = sorted((ROOT / "assets/fonts").glob("UthmanicHafs*.ttf"))
+    fonts = sorted((ROOT / "assets/fonts").glob(pattern))
     if len(fonts) != 1:
         return [f"المتوقع خط قرآني واحد في assets/fonts لا {len(fonts)}"]
     f = TTFont(fonts[0])
@@ -131,6 +134,29 @@ def main():
     # 4) الخط
     errors += check_font(data)
 
+    # 5) رواية ورش
+    wpath = ROOT / "assets/data/quran_warsh.json.gz"
+    if not wpath.exists():
+        errors.append("ملف رواية ورش مفقود: assets/data/quran_warsh.json.gz")
+    else:
+        wd = json.loads(gzip.decompress(wpath.read_bytes()).decode("utf-8"))["surahs"]
+        if len(wd) != 114:
+            errors.append(f"ورش: عدد السور {len(wd)} بدل 114")
+        for i, s in enumerate(wd):
+            if i < len(index) and len(s) != index[i]["ayahs"]:
+                errors.append(f"ورش: سورة {i + 1} فيها {len(s)} آية لا {index[i]['ayahs']}")
+        if wd and [normalize(w) for w in wd[0][0].split(" ")] != TARGET:
+            errors.append("ورش: الفاتحة آية 1 ليست البسملة")
+        for i, s in enumerate(wd):
+            n = i + 1
+            words = s[0].split(" ")
+            has = len(words) > 4 and [normalize(w) for w in words[:4]] == TARGET
+            if n not in (1, 9) and has:
+                errors.append(f"ورش: سورة {n} تبدأ آيتها الأولى ببسملة داخل النص")
+            if n == 9 and (has or words[0].startswith("سُورَةُ")):
+                errors.append("ورش: سورة 9 فيها بسملة أو عنوان سورة داخل الآية الأولى")
+        errors += check_font([{"ayahs": s} for s in wd], "UthmanicWarsh*.ttf")
+
     for n in notes:
         print("ملاحظة:", n)
     if errors:
@@ -138,7 +164,7 @@ def main():
         for e in errors:
             print("  -", e)
         return 1
-    print(f"✓ نص القرآن سليم: {len(current)} ملفًا مطابقًا للبصمات، 114 سورة، {total} آية، ولا بسملة داخل الآيات، وكل حرف له رسم في الخط")
+    print(f"✓ نص القرآن سليم: {len(current)} ملفًا مطابقًا للبصمات، 114 سورة، {total} آية، ولا بسملة داخل الآيات، وكل حرف له رسم في الخط، ورواية ورش سليمة")
     return 0
 
 

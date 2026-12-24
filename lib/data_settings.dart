@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'data_hijri.dart';
 import 'prayer_calc.dart';
 import 'service_timezone.dart';
+import 'data_repo.dart' show Repo;
 
 /// وضع الأذان لكل صلاة: كامل، مختصر (أول مقطع)، أو إشعار صامت فقط.
 enum AdhanMode { full, short, silent }
@@ -164,6 +165,7 @@ class AppSettings extends ChangeNotifier {
   bool countdownEnabled = true;
   String tzId = ''; // منطقة المدينة المختارة؛ فارغ = ساعة الهاتف
   String uiFont = ''; // معرّف خط الواجهة (data_fonts.dart)؛ فارغ = خط النظام
+  bool warsh = false; // رواية القرآن: false = حفص عن عاصم (الافتراضي)، true = ورش عن نافع
   bool latinDigits = false; // false = أرقام عربية (٠١٢)، true = لاتينية (012)
   bool maghrebMonths = false; // false = يناير، فبراير… ، true = جانفي، فيفري… (المغرب العربي)
   final Map<String, int> _adjust = {}; // دقائق الضبط لكل صلاة
@@ -223,6 +225,7 @@ class AppSettings extends ChangeNotifier {
     }
     latinDigits = p.getBool('latinDigits') ?? false;
     uiFont = p.getString('uiFont') ?? '';
+    warsh = p.getBool('riwayaWarsh') ?? false;
     maghrebMonths = p.getBool('maghrebMonths') ?? false;
     final rawAdj = p.getString('adjust');
     if (rawAdj != null) {
@@ -269,6 +272,7 @@ class AppSettings extends ChangeNotifier {
     await p.setString('follows', json.encode([for (final f in follows) f.toJson()]));
     await p.setBool('latinDigits', latinDigits);
     await p.setString('uiFont', uiFont);
+    await p.setBool('riwayaWarsh', warsh);
     await p.setBool('maghrebMonths', maghrebMonths);
     await p.setString('adjust', json.encode(_adjust));
     await p.setString('modes', json.encode({for (final e in _modes.entries) e.key: e.value.index}));
@@ -400,6 +404,16 @@ class AppSettings extends ChangeNotifier {
   void setAdjust(Prayer p, int minutes) {
     _adjust[p.name] = minutes.clamp(-30, 30).toInt();
     _commit();
+  }
+
+  /// يبدّل رواية القرآن (يحمّل نص ورش عند أول مرة). يرجع false إن تعذّر فلا يتغيّر شيء.
+  Future<bool> setWarsh(bool v) async {
+    if (v == warsh) return true;
+    final ok = await Repo.i.applyRiwaya(warsh: v);
+    if (!ok) return false;
+    warsh = v;
+    _commit();
+    return true;
   }
 
   void setLatinDigits(bool v) {

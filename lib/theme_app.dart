@@ -39,8 +39,15 @@ class AppColors {
 }
 
 class AppText {
-  /// خط المصحف العثماني الرسمي (مجمع الملك فهد)
-  static const String quranFont = 'UthmanicHafs';
+  /// خطا المصحف الرسميان لمجمع الملك فهد: حفص (مصحف المدينة) وورش. ترميز كل نص خاص بخطه، فلا يُخلط.
+  static const String hafsFont = 'UthmanicHafs';
+  static const String warshFont = 'UthmanicWarsh';
+
+  /// الرواية المعروضة الآن (يضبطها Repo.applyRiwaya بعد نجاح تبديل النص): false حفص، true ورش.
+  static bool warsh = false;
+
+  /// خط نص الآيات بحسب الرواية. لعناوين السور وما يُنقل من التفسير استعمل [hafsFont] ثابتًا.
+  static String get quranFont => warsh ? warshFont : hafsFont;
 }
 
 /// أيقونات الواجهة (صور WebP في assets/images) لتُستعمل في مواضعها بدل أيقونات المواد.

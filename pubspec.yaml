@@ -55,6 +55,9 @@ flutter:
         - asset: assets/ui_fonts/ArefRuqaa-Regular.ttf
         - asset: assets/ui_fonts/ArefRuqaa-Bold.ttf
           weight: 700
+    - family: UthmanicWarsh
+      fonts:
+        - asset: assets/fonts/UthmanicWarsh_v08.ttf
 
   shaders:
     - assets/shaders/page_curl.frag

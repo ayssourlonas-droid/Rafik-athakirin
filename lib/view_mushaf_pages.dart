@@ -469,7 +469,7 @@ class MushafPaperPage extends StatelessWidget {
       );
   static TextStyle _numStyle(double k) => TextStyle(color: AppColors.inkGold, fontSize: 22 * k);
   static TextStyle _headStyle(double k) => TextStyle(
-        fontFamily: AppText.quranFont,
+        fontFamily: AppText.hafsFont,
         color: AppColors.inkGold,
         fontSize: 22 * k,
         height: 1.5,
@@ -523,7 +523,7 @@ class MushafPaperPage extends StatelessWidget {
   }
 
   static double _fit(int page, double w, double h) {
-    final key = '$page|${w.round()}|${h.round()}';
+    final key = '$page|${w.round()}|${h.round()}|${AppText.warsh ? 'w' : 'h'}';
     final hit = _fitCache[key];
     if (hit != null) return hit;
     final blocks = Repo.i.pageBlocks(page);

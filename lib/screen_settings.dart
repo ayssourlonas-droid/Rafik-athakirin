@@ -553,11 +553,51 @@ class _SettingsScreenState extends State<SettingsScreen> with WidgetsBindingObse
     return '${arDigits(h)}:${twoDigits(m)} ${h24 < 12 ? 'ص' : 'م'}';
   }
 
-  /// إعدادات القرآن وحده: عدد صفحات الورد اليومي وتذكيره.
+  Future<void> _setRiwaya(bool warsh) async {
+    final ok = await AppSettings.i.setWarsh(warsh);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذّر تحميل الرواية، بقيت الرواية السابقة')),
+      );
+    }
+  }
+
+  /// إعدادات القرآن وحده: الرواية، وعدد صفحات الورد اليومي وتذكيره.
   List<Widget> _quranSections() {
     final w = Wird.i;
     final s = AppSettings.i;
     return [
+      _section('رواية القرآن', [
+        SegmentedButton<bool>(
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment<bool>(value: false, label: Text('حفص عن عاصم')),
+            ButtonSegment<bool>(value: true, label: Text('ورش عن نافع')),
+          ],
+          selected: {s.warsh},
+          onSelectionChanged: (v) => _setRiwaya(v.first),
+          style: SegmentedButton.styleFrom(
+            foregroundColor: AppColors.textLight,
+            selectedForegroundColor: AppColors.bgDeep,
+            selectedBackgroundColor: AppColors.gold,
+            side: const BorderSide(color: AppColors.cardBorder),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          s.warsh
+              ? 'ورش عن نافع: الرواية المتداولة في تونس والجزائر والمغرب وليبيا. النص والخط من مجمع الملك فهد.'
+              : 'حفص عن عاصم: رواية مصحف المدينة، وهي الأوسع انتشارًا في العالم الإسلامي (الافتراضي).',
+          style: const TextStyle(color: AppColors.textLight, fontSize: 13.5, height: 1.7),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'القراءات كلها متواترة والفروق بينها في النطق وبعض الكلمات ولا تناقض في المعنى. في ورش يبقى ترقيم '
+          'الآيات وتقسيم صفحات المصحف والتفسير الميسّر على ترقيم حفص ليتسق كل شيء، فقد تختلف أرقام بعض '
+          'الآيات عمّا في مصحف ورش المطبوع، ولا يختلف النص المقروء.',
+          style: TextStyle(color: AppColors.textMuted, fontSize: 12, height: 1.7),
+        ),
+      ]),
       _section('الورد اليومي', [
         Row(
           children: [

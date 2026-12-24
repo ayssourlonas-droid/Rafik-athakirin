@@ -14,6 +14,7 @@ class Bookmarks extends ChangeNotifier {
   static const String _dhikrTabKey = 'dhikr_last_tab';
   static const String _hadithTabKey = 'hadith_last_tab';
   static const String _siraChapterKey = 'sira_last_chapter';
+  static const String _siraFontKey = 'sira_font_size';
   static const String red = 'red';
   static const String blue = 'blue';
 
@@ -33,6 +34,9 @@ class Bookmarks extends ChangeNotifier {
 
   /// آخر باب قُرئ من السيرة (-1 = لم يُقرأ شيء).
   int lastSiraChapter = -1;
+
+  /// حجم خط قراءة السيرة (١٦–٣٤، الافتراضي ٢٠).
+  double siraFontSize = 20;
   SharedPreferences? _prefs;
 
   Future<void> init() async {
@@ -44,6 +48,7 @@ class Bookmarks extends ChangeNotifier {
     lastDhikrTab = (t >= 0 && t <= 3) ? t : -1;
     lastHadithTab = (_prefs!.getInt(_hadithTabKey) ?? 0) == 1 ? 1 : 0;
     lastSiraChapter = _prefs!.getInt(_siraChapterKey) ?? -1;
+    siraFontSize = (_prefs!.getDouble(_siraFontKey) ?? 20).clamp(16.0, 34.0).toDouble();
     final raw = _prefs!.getString(_prefKey);
     if (raw == null) return;
     try {
@@ -65,6 +70,11 @@ class Bookmarks extends ChangeNotifier {
     if (t == lastHadithTab) return;
     lastHadithTab = t;
     _prefs?.setInt(_hadithTabKey, t);
+  }
+
+  void setSiraFontSize(double size) {
+    siraFontSize = size.clamp(16.0, 34.0).toDouble();
+    _prefs?.setDouble(_siraFontKey, siraFontSize);
   }
 
   void setLastSiraChapter(int chapter) {

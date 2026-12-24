@@ -1,5 +1,5 @@
 // خطوط الواجهة التي يختار المستخدم منها (كلها بترخيص SIL OFL 1.1، وتُستعمل دون تعديل).
-// خط المصحف UthmanicHafs مستقل عنها ولا يتغير أبدًا (AppText.quranFont).
+// خط المصحف (UthmanicHafs أو UthmanicWarsh بحسب الرواية، AppText.quranFont) مستقل عنها ولا يتأثر بها.
 class UiFont {
   const UiFont(this.id, this.label, this.family);
 

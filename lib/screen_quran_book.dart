@@ -82,7 +82,16 @@ class _QuranBookScreenState extends State<QuranBookScreen> {
 
   void _push(Widget screen) {
     _hideChrome();
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
+    final before = AppText.warsh;
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen)).then((_) {
+      // تغيّرت الرواية من الإعدادات: نعيد بناء العرض بنصها ونبقى على الصفحة نفسها
+      if (mounted && AppText.warsh != before) {
+        setState(() {
+          _start = _current;
+          _epoch++;
+        });
+      }
+    });
   }
 
   Future<void> _openIndex() async {
@@ -213,7 +222,15 @@ class _QuranBookScreenState extends State<QuranBookScreen> {
                     Row(
                       children: [
                         const BackButton(color: AppColors.gold),
-                        const Spacer(),
+                        // اسم الرواية المعروضة (يظهر مع الأشرطة)
+                        Expanded(
+                          child: Center(
+                            child: Text(
+                              AppText.warsh ? 'رواية ورش عن نافع' : 'رواية حفص عن عاصم',
+                              style: const TextStyle(color: AppColors.goldSoft, fontSize: 13),
+                            ),
+                          ),
+                        ),
                         _barIcon('ورد القرآن', AppIcons.log(size: 34), () => _push(const WirdScreen())),
                         _barIcon(
                           'إعدادات القرآن',

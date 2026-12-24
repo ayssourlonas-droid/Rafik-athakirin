@@ -1,6 +1,8 @@
 // «الأحاديث والسيرة»: قسم واحد بشريط تبديل (الأحاديث | السيرة). السيرة: كتاب «السيرة النبوية» لابن هشام
-// مرتّبًا في أطوار وأبواب، يُقرأ على ورقة بلون المصحف، ويُحفظ آخر باب قُرئ.
+// مرتّبًا في أطوار وأبواب، يُقرأ على ورقة بلون المصحف، ويُحفظ آخر باب قُرئ. فيه بحث في كل النص
+// (يتجاهل التشكيل والهمزات) وتكبير الخط بمنزلق يُحفظ حجمه.
 import 'package:flutter/material.dart';
+import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
 import 'data_bookmarks.dart';
 import 'data_repo.dart' show arDigits;
@@ -54,14 +56,129 @@ class SiraScreen extends StatefulWidget {
 }
 
 class _SiraScreenState extends State<SiraScreen> {
+  final TextEditingController _ctl = TextEditingController();
+  String _q = '';
+
   @override
   void initState() {
     super.initState();
     Sira.i.ensureLoaded();
   }
 
-  void _open(int i) {
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SiraReaderScreen(index: i)));
+  @override
+  void dispose() {
+    _ctl.dispose();
+    super.dispose();
+  }
+
+  void _open(int i, {int? block, String? query}) {
+    FocusScope.of(context).unfocus();
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SiraReaderScreen(index: i, initialBlock: block, highlight: query),
+      ),
+    );
+  }
+
+  Widget _searchField() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+      child: TextField(
+        controller: _ctl,
+        onChanged: (v) => setState(() => _q = v),
+        style: const TextStyle(color: AppColors.textLight, fontSize: 16),
+        decoration: InputDecoration(
+          hintText: 'ابحث في السيرة (يتجاهل التشكيل والهمزات)',
+          hintStyle: const TextStyle(color: AppColors.textMuted),
+          prefixIcon: AppIcons.searchPrefix(),
+          suffixIcon: _q.isEmpty
+              ? null
+              : IconButton(
+                  icon: const Icon(Icons.close, color: AppColors.textMuted),
+                  onPressed: () {
+                    _ctl.clear();
+                    setState(() => _q = '');
+                  },
+                ),
+        ),
+      ),
+    );
+  }
+
+  Widget _results(Sira s) {
+    final hits = s.search(_q);
+    if (_q.trim().length < 2) {
+      return const Center(
+        child: Text('اكتب حرفين على الأقل', style: TextStyle(color: AppColors.textMuted)),
+      );
+    }
+    if (hits.isEmpty) {
+      return const Center(child: Text('لا نتائج', style: TextStyle(color: AppColors.textMuted)));
+    }
+    final capped = hits.length >= 100;
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 28),
+      itemCount: hits.length + 1,
+      itemBuilder: (context, i) {
+        if (i == 0) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+            child: Text(
+              capped
+                  ? 'أول ${arDigits(hits.length)} نتيجة، فضيّق البحث بكلمات أكثر'
+                  : '${arDigits(hits.length)} نتيجة',
+              style: const TextStyle(color: AppColors.goldSoft, fontSize: 13),
+            ),
+          );
+        }
+        final h = hits[i - 1];
+        final title = s.chapters[h.chapter].title;
+        return InkWell(
+          onTap: () => _open(h.chapter, block: h.block >= 0 ? h.block : null, query: _q),
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.all(12),
+            decoration: AppDecor.glass(radius: 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  h.block < 0 ? 'في عنوان باب' : title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: AppColors.goldSoft, fontSize: 12.5),
+                ),
+                const SizedBox(height: 4),
+                if (h.block < 0)
+                  Text(title,
+                      style: const TextStyle(
+                          color: AppColors.textLight, fontSize: 16, fontWeight: FontWeight.bold))
+                else
+                  Text.rich(
+                    TextSpan(
+                      style: const TextStyle(color: AppColors.textLight, fontSize: 15, height: 1.7),
+                      children: [
+                        TextSpan(text: h.before),
+                        TextSpan(
+                          text: h.match,
+                          style: TextStyle(
+                            color: AppColors.gold,
+                            fontWeight: FontWeight.bold,
+                            backgroundColor: AppColors.gold.withValues(alpha: 0.15),
+                          ),
+                        ),
+                        TextSpan(text: h.after),
+                      ],
+                    ),
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   @override
@@ -71,6 +188,7 @@ class _SiraScreenState extends State<SiraScreen> {
       body: Column(
         children: [
           const HadithSiraSwitcher(current: 1),
+          _searchField(),
           Expanded(
             child: ListenableBuilder(
               listenable: Sira.i,
@@ -83,6 +201,7 @@ class _SiraScreenState extends State<SiraScreen> {
                         : const CircularProgressIndicator(color: AppColors.gold),
                   );
                 }
+                if (_q.isNotEmpty) return _results(s);
                 final last = Bookmarks.i.lastSiraChapter;
                 final hasLast = last >= 0 && last < s.chapters.length;
                 // الطور المفتوح: طور آخر باب قُرئ، وإلا «مولده ونشأته»
@@ -99,7 +218,7 @@ class _SiraScreenState extends State<SiraScreen> {
                         era: s.eras[e],
                         chapters: s.chapters,
                         initiallyExpanded: e == openEra,
-                        onOpen: _open,
+                        onOpen: (i) => _open(i),
                       ),
                       const SizedBox(height: 10),
                     ],
@@ -174,7 +293,7 @@ class _EraTile extends StatelessWidget {
   final SiraEra era;
   final List<SiraChapter> chapters;
   final bool initiallyExpanded;
-  final ValueChanged<int> onOpen;
+  final void Function(int) onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -213,17 +332,22 @@ class _EraTile extends StatelessWidget {
 }
 
 class SiraReaderScreen extends StatefulWidget {
-  const SiraReaderScreen({super.key, required this.index});
+  const SiraReaderScreen({super.key, required this.index, this.initialBlock, this.highlight});
 
   final int index;
+
+  /// مقطع يبدأ العرض عنده (نتيجة بحث)، ويُظلَّل.
+  final int? initialBlock;
+
+  /// عبارة البحث لإبراز المطابقة داخل المقطع المظلَّل.
+  final String? highlight;
 
   @override
   State<SiraReaderScreen> createState() => _SiraReaderScreenState();
 }
 
 class _SiraReaderScreenState extends State<SiraReaderScreen> {
-  static const TextStyle _bodyStyle = TextStyle(color: AppColors.ink, fontSize: 20, height: 1.95);
-  static const TextStyle _verseStyle = TextStyle(color: AppColors.ink, fontSize: 19, height: 1.9);
+  late double _size = Bookmarks.i.siraFontSize;
 
   @override
   void initState() {
@@ -242,21 +366,125 @@ class _SiraReaderScreenState extends State<SiraReaderScreen> {
     );
   }
 
-  Widget _block(String b) {
+  TextStyle get _bodyStyle => TextStyle(color: AppColors.ink, fontSize: _size, height: 1.95);
+  TextStyle get _verseStyle => TextStyle(color: AppColors.ink, fontSize: _size - 1, height: 1.9);
+
+  void _openFontSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.bgMid,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  const Text('حجم الخط',
+                      style: TextStyle(color: AppColors.gold, fontSize: 18)),
+                  const Spacer(),
+                  Text(arDigits(_size.round()),
+                      style: const TextStyle(color: AppColors.textLight, fontSize: 16)),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  const Text('أ', style: TextStyle(color: AppColors.textLight, fontSize: 15)),
+                  Expanded(
+                    child: Slider(
+                      value: _size,
+                      min: 16,
+                      max: 34,
+                      divisions: 18,
+                      activeColor: AppColors.gold,
+                      onChanged: (v) {
+                        setState(() => _size = v);
+                        setSheet(() {});
+                      },
+                      onChangeEnd: Bookmarks.i.setSiraFontSize,
+                    ),
+                  ),
+                  const Text('أ', style: TextStyle(color: AppColors.textLight, fontSize: 28)),
+                ],
+              ),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: AppDecor.paper(radius: 12),
+                child: Text(
+                  'قال ابن إسحاق: ولد رسول الله صلى الله عليه وسلم يوم الاثنين، عام الفيل',
+                  textAlign: TextAlign.justify,
+                  style: _bodyStyle,
+                ),
+              ),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  onPressed: () {
+                    setState(() => _size = 20);
+                    setSheet(() {});
+                    Bookmarks.i.setSiraFontSize(20);
+                  },
+                  child: const Text('الحجم الافتراضي', style: TextStyle(color: AppColors.gold)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// يعرض فقرة وفي المقطع المظلَّل يُبرز المطابقة بلون مميِّز.
+  Widget _paragraph(String text, {required bool target}) {
+    final q = widget.highlight;
+    final r = (target && q != null) ? Sira.i.matchRange(text, q) : null;
+    if (r == null) {
+      return Text(text, textAlign: TextAlign.justify, style: _bodyStyle);
+    }
+    return Text.rich(
+      TextSpan(
+        style: _bodyStyle,
+        children: [
+          TextSpan(text: text.substring(0, r[0])),
+          TextSpan(
+            text: text.substring(r[0], r[1]),
+            style: TextStyle(
+              color: AppColors.inkGold,
+              fontWeight: FontWeight.bold,
+              backgroundColor: AppColors.gold.withValues(alpha: 0.28),
+            ),
+          ),
+          TextSpan(text: text.substring(r[1])),
+        ],
+      ),
+      textAlign: TextAlign.justify,
+    );
+  }
+
+  Widget _block(String b, {required bool target}) {
+    Widget child;
     if (b.startsWith('h:')) {
-      return Padding(
+      child = Padding(
         padding: const EdgeInsets.only(top: 16, bottom: 6),
         child: Text(
           b.substring(2),
           textAlign: TextAlign.center,
-          style: const TextStyle(
-              color: AppColors.inkGold, fontSize: 18, fontWeight: FontWeight.bold, height: 1.7),
+          style: TextStyle(
+              color: AppColors.inkGold,
+              fontSize: _size - 2,
+              fontWeight: FontWeight.bold,
+              height: 1.7),
         ),
       );
-    }
-    if (b.startsWith('v:')) {
+    } else if (b.startsWith('v:')) {
       final parts = b.substring(2).split('\t');
-      return Padding(
+      child = Padding(
         padding: const EdgeInsets.symmetric(vertical: 3),
         child: Row(
           children: [
@@ -269,10 +497,22 @@ class _SiraReaderScreenState extends State<SiraReaderScreen> {
           ],
         ),
       );
+    } else {
+      child = Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: _paragraph(b.length > 2 ? b.substring(2) : '', target: target),
+      );
     }
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Text(b.length > 2 ? b.substring(2) : '', textAlign: TextAlign.justify, style: _bodyStyle),
+    if (!target) return child;
+    // المقطع الذي جاء منه البحث: خلفية خفيفة
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      decoration: BoxDecoration(
+        color: AppColors.gold.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: child,
     );
   }
 
@@ -288,8 +528,19 @@ class _SiraReaderScreenState extends State<SiraReaderScreen> {
     final ch = s.chapters[widget.index];
     final era = s.eras[s.eraOf(widget.index)];
     final total = s.chapters.length;
+    final targetBlock = widget.initialBlock;
+    final startAt = targetBlock != null && targetBlock >= 0 && targetBlock < ch.blocks.length
+        ? targetBlock + 1
+        : 0;
     return AppScaffold(
       title: 'السيرة النبوية',
+      actions: [
+        IconButton(
+          tooltip: 'حجم الخط',
+          icon: const Icon(Icons.format_size, color: AppColors.gold),
+          onPressed: _openFontSheet,
+        ),
+      ],
       body: Column(
         children: [
           Padding(
@@ -312,7 +563,8 @@ class _SiraReaderScreenState extends State<SiraReaderScreen> {
               margin: const EdgeInsets.fromLTRB(8, 0, 8, 6),
               clipBehavior: Clip.antiAlias,
               decoration: AppDecor.paper(radius: 10),
-              child: ListView.builder(
+              child: ScrollablePositionedList.builder(
+                initialScrollIndex: startAt,
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                 itemCount: ch.blocks.length + 2,
                 itemBuilder: (context, i) {
@@ -327,9 +579,9 @@ class _SiraReaderScreenState extends State<SiraReaderScreen> {
                       child: Text(
                         ch.title,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
+                        style: TextStyle(
                             color: AppColors.inkGold,
-                            fontSize: 21,
+                            fontSize: _size + 1,
                             fontWeight: FontWeight.bold,
                             height: 1.6),
                       ),
@@ -342,11 +594,13 @@ class _SiraReaderScreenState extends State<SiraReaderScreen> {
                         _kSiraNote,
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                            color: AppColors.inkGold.withValues(alpha: 0.85), fontSize: 11.5, height: 1.7),
+                            color: AppColors.inkGold.withValues(alpha: 0.85),
+                            fontSize: 11.5,
+                            height: 1.7),
                       ),
                     );
                   }
-                  return _block(ch.blocks[i - 1]);
+                  return _block(ch.blocks[i - 1], target: targetBlock != null && i - 1 == targetBlock);
                 },
               ),
             ),
